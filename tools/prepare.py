@@ -1,7 +1,8 @@
 """Hearken's prepare step (Cargo.toml's `prepare`): before a release, writes
-README.html from README.md, the copy of the readme that ships in the download.
-GitHub shows README.md itself. Handles only what README.md uses: headings,
-paragraphs, bullet lists, code blocks, `code`, *emphasis*, **bold** and links.
+README.html from README.md, the copy of the readme that ships in the download
+(without the system requirements). GitHub shows README.md itself. Handles only
+what README.md uses: headings, paragraphs, bullet lists, code blocks, `code`,
+*emphasis*, **bold** and links.
 Links to files that don't ship point at the repo on GitHub instead."""
 
 import html
@@ -36,8 +37,14 @@ def inline(text):
     return "".join(out)
 
 
+# Sections GitHub shows but the download leaves out: whoever has the
+# download already got the game running.
+SKIP = {"System requirements"}
+
+
 def convert(md):
     body, para, items, code = [], [], [], None
+    skipping = False
     title = "Substitute Santa"
 
     def flush():
@@ -49,6 +56,10 @@ def convert(md):
             items.clear()
 
     for line in md.splitlines():
+        if code is None and (m := re.match(r"(#{1,2}) (.*)", line)):
+            skipping = m.group(2) in SKIP
+        if skipping:
+            continue
         if code is not None:
             if line.startswith("```"):
                 body.append("<pre><code>" + html.escape("\n".join(code)) + "</code></pre>")

@@ -12,6 +12,16 @@ Grab the latest build for Windows, Mac or Linux from [Releases](https://github.c
 
 Headphones are best. Positioned sounds play in 3D through [OpenAL Soft](https://openal-soft.org/), which ships with the Windows and Mac builds. On Linux, install your distro's OpenAL Soft package (`libopenal1` on Debian and Ubuntu).
 
+## System requirements
+
+- **Windows:** Windows 10 or 11, 64-bit.
+- **Mac:** a Mac with Apple silicon (M1 or newer), on macOS 11 Big Sur or later. Intel Macs can't run it, sorry.
+- **Linux:** 64-bit (x86-64) with glibc 2.39 or newer, so Ubuntu 24.04, Debian 13, Fedora 40 or anything newer. You'll want OpenAL Soft for the 3D sound and Speech Dispatcher for speech.
+- **Speech:** whatever screen reader you've got running, like NVDA, JAWS, VoiceOver, or Orca through Speech Dispatcher. With no screen reader on Windows, it uses the built-in Windows voices.
+- **Controls:** a keyboard, or a game controller. Xbox and PlayStation pads work, and so do most others.
+- **Sound:** headphones, honestly. The whole game is hearing where things are.
+- **Space:** about 30 MB.
+
 ## Building from source
 
 ```sh
