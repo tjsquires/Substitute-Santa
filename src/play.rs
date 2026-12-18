@@ -13,11 +13,8 @@ use crate::run::{Delivery, Mode, Run};
 use crate::sky::{self, Fly, Kind, Sky, SkyEvent};
 use crate::{words, Act, ChristmasGame, Results};
 
-/// Room sounds are placed this many times farther out than the room's
-/// meters, so a few steps across the room is a clear change.
-/// A meter in the house is this many sound units. Past the spatial
-/// minimum distance (6) from about a meter out, so things in the room get
-/// quieter the further off they are, not just the sky.
+/// A meter in the house is this many sound units, so a few steps across the
+/// room is a clear change.
 const ROOM_SCALE: f32 = 3.5;
 /// The room's loops play this much louder, to make up for the steep falloff.
 const ROOM_LOUD: f32 = 1.1;
@@ -142,7 +139,6 @@ pub struct Play {
     /// How many yards and rooms have been explained; the first few get
     /// the full line.
     yards_told: u32,
-    rooms_told: u32,
     started: bool,
     /// Practice: which tips have been given, and their timers.
     tips: u32,
@@ -159,8 +155,6 @@ pub struct Play {
     /// Practice: the dog or the stairs to run again after a slip.
     retry_dog: bool,
     retry_steps: bool,
-    /// Practice: the star lesson.
-    star_on: bool,
     star_passed: bool,
     drone_passed: bool,
     /// Facing the drone: its tick has played.
@@ -226,7 +220,6 @@ impl Play {
             low_in: 0.0,
             climb_latch: false,
             yards_told: 0,
-            rooms_told: 0,
             started: false,
             tips: 0,
             tip_cd: 0.0,
@@ -239,7 +232,6 @@ impl Play {
             traffic_hit: None,
             retry_dog: false,
             retry_steps: false,
-            star_on: false,
             star_passed: false,
             drone_passed: false,
             drone_on_course: false,
@@ -288,10 +280,6 @@ impl Play {
             snap.footsteps = r.footsteps_on();
             snap.growling = r.growling();
         }
-    }
-
-    pub fn stage(&self) -> Stage {
-        self.stage.get()
     }
 
     fn family(&self) -> &'static str {
@@ -366,9 +354,6 @@ impl Play {
 
     fn start_flight_sounds(&mut self, ctx: &mut Ctx<ChristmasGame>) {
         self.flight.bells = ctx.audio.start_loop("sfx/bells", None, Bus::EFFECTS);
-        // The bells brighten as the streak climbs: up to three semitones.
-        let lift = (self.run.multiplier() - 1.0) / (crate::run::STREAK_MAX - 1.0);
-        ctx.audio.set_pitch(self.flight.bells, 2f32.powf(lift as f32 * 3.0 / 12.0));
         self.flight.wind = ctx.audio.start_loop("amb/wind", None, Bus::AMBIENCE);
         let p = self.beacon_pos();
         self.flight.chimney = ctx.audio.start_loop("sfx/chimney", Some(self.at(p)), Bus::EFFECTS);
@@ -391,22 +376,18 @@ impl Play {
         // Up close, things settle to the middle instead of flipping side to
         // side with every step: a meter and a bit in the house, a rooftop
         // in the sky.
-        // In the house: a much smaller settle zone and only a little
-        // widening, so "a bit right" sounds a bit right.
         // With real 3D on, things go where they are: only the settle up
         // close stays, so nothing flips round as you pass over it.
         let real = crate::hrtf::HRTF_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
         match (self.stage.is(Stage::Flying), real) {
             // Flying, real 3D: things are exactly where they are.
             (true, true) => p,
-            (true, false) => sharpen(self.ear.0, self.ear.1, p, 12.0, SHARPEN),
+            (true, false) => sharpen(self.ear.0, self.ear.1, p, 12.0),
             (false, true) => p,
             (false, false) => beside(self.ear.0, p, ROOM_PAN_SPAN * ROOM_SCALE as f64),
         }
     }
 
-    /// Re-aim the room's sounds as you walk: the panning sharpens around
-    /// where you stand.
     /// A room loop's place, with real 3D on: its true distance, but its
     /// direction turns toward the truth at a steady rate, so walking right
     /// past something sweeps it round you instead of snapping it there.
@@ -423,9 +404,7 @@ impl Play {
             // Right on top of it: keep the way it was, there's no way to go.
             Some(was) if dist < ROOM_ON_TOP * ROOM_SCALE as f64 => was,
             Some(was) => {
-                let mut turn = truth - was;
-                while turn > std::f64::consts::PI { turn -= std::f64::consts::TAU; }
-                while turn < -std::f64::consts::PI { turn += std::f64::consts::TAU; }
+                let turn = sky::wrap_radians(truth - was);
                 let most = ROOM_TURN.to_radians() * dt;
                 was + (turn * (1.0 - (-dt / ROOM_TURN_EASE).exp())).clamp(-most, most)
             }
@@ -545,7 +524,9 @@ impl Play {
         self.ear = (Vec3::new(s.x as f32, s.y as f32, s.z as f32), s.heading as f32);
         ctx.audio.set_listener(self.ear.0, self.ear.1);
         let pace = (s.speed / sky::BOOST) as f32;
-        ctx.audio.set_pitch(self.flight.bells, 0.8 + pace * 0.4);
+        // Faster is higher, and a streak brightens them, up to three semitones.
+        let lift = (self.run.multiplier() - 1.0) / (crate::run::STREAK_MAX - 1.0);
+        ctx.audio.set_pitch(self.flight.bells, (0.8 + pace * 0.4) * 2f32.powf(lift as f32 * 3.0 / 12.0));
         ctx.audio.set_volume(self.flight.bells, 0.55);
         ctx.audio.set_volume(self.flight.wind, 0.3 + pace * 0.4);
         let d = self.sky.distance_to_house();
@@ -648,8 +629,7 @@ impl Play {
                 }
             }
         }
-        // Too low over the town.
-        // Over the town, or in the yard down below the roof beside it.
+        // Too low over the town, or in the yard down below the roof beside it.
         let beside_roof = d > self.sky.roof_radius && s.z < self.sky.house.roof - 0.5;
         if s.z < sky::LOW_WARNING && d > sky::YARD || d <= sky::YARD && beside_roof {
             self.low_in -= dt;
@@ -843,9 +823,6 @@ impl Play {
                 ctx.audio.play("sfx/land", Bus::EFFECTS);
                 ctx.rumble(Effect::bump(0.4));
                 self.soft = soft;
-                for (_, snd) in std::mem::take(&mut self.flight.hazards) {
-                    ctx.audio.stop(snd, 300);
-                }
                 self.sky.star = None;
                 self.stop_flight_sounds(ctx);
                 // A sparkle for a soft one, a clunk for a thud.
@@ -901,7 +878,6 @@ impl Play {
         self.room = Some(room);
         self.stage.set(ctx, Stage::Inside);
         self.start_room_sounds(ctx);
-        self.rooms_told += 1;
         self.walk_lock = true;
         if let Some(line) = self.practice_room_line(ctx) {
             if let Some(room) = &mut self.room {
@@ -985,8 +961,7 @@ impl Play {
                     self.rooms.wrap = Sound::NONE;
                     ctx.audio.stop(self.rooms.tree, 800);
                     self.rooms.tree = Sound::NONE;
-                    let what = if room.presents > 1 { "the last one" } else { room.present };
-                    let mut what = if self.gifts.len() > 1 { words::and_list(&self.gifts) } else { what.to_string() };
+                    let mut what = words::and_list(&self.gifts);
                     let aside = self.gifts.iter().find_map(|g| words::present_aside(g));
                     if self.run.mode == Mode::Practice && self.run.delivered == 0 {
                         teach(&mut self.lessons, format!(
@@ -1200,7 +1175,7 @@ impl Play {
             clean_house: clean,
             flight_seconds: self.sky.flight_time,
         };
-        let points = self.run.deliver(&d);
+        self.run.deliver(&d);
         self.sky.take_off(&mut self.rng, self.run.delivered);
         self.stage.set(ctx, Stage::Flying);
         ctx.audio.play("sfx/takeoff", Bus::EFFECTS);
@@ -1233,7 +1208,6 @@ impl Play {
         }
         // Points and bonuses are in the score sound and on Tab; out loud
         // it's just where to next.
-        let _ = points;
         ctx.say(format!("Delivered! {}", self.next_house_line()));
         if !waiting.is_empty() {
             ctx.say_queued("The geese waited for you. Boost!");
@@ -1322,7 +1296,6 @@ impl State<ChristmasGame> for Play {
         if std::mem::take(&mut self.in_lesson) {
             // Back from a practice lesson: straight on, no status.
             self.show_lessons(ctx);
-            return;
         }
     }
 
@@ -1494,8 +1467,6 @@ const TIP_AHEAD: u32 = 1;
 const TIP_PINGS: u32 = 2;
 const TIP_CHIME: u32 = 4;
 const TIP_DONE: u32 = 8;
-/// Real nights: the "Tab tells you" nudge for a lost first flight.
-const TIP_NUDGED: u32 = 32;
 
 impl Play {
     /// The lesson a practice house teaches, by how many you've done.
@@ -1525,7 +1496,7 @@ impl Play {
         })
     }
 
-    /// The reindeer's tips while you fly, each said once, when it fits.
+    /// Santa's tips while you fly, each said once, when it fits.
     fn practice_flight(&mut self, ctx: &mut Ctx<ChristmasGame>, dt: f64) {
         self.tip_cd = (self.tip_cd - dt).max(0.0);
         let s = self.sky.sleigh.clone();
@@ -1614,7 +1585,6 @@ impl Play {
                 // Room to fly: the lesson, the plane and the geese all
                 // before you reach the yard.
                 self.sky.push_house_out(600.0);
-                // Plus the "Delivered!" line it's queued behind.
                 self.traffic_on = true;
                 self.lesson_timer = Some((2.0, Kind::Plane));
                 teach(&mut self.lessons, lesson);
@@ -1703,7 +1673,7 @@ impl Play {
         let d = self.sky.distance_to_house();
         let bearing = s.bearing_to(h.x, h.y);
         if d < 150.0 {
-            let delta = (bearing - self.last_bearing + 540.0).rem_euclid(360.0) - 180.0;
+            let delta = sky::wrap_degrees(bearing - self.last_bearing);
             self.turned += delta.abs();
         } else {
             self.turned = 0.0;
@@ -1715,13 +1685,7 @@ impl Play {
         }
         // Lost: with no status key, the game just tells you where the
         // house is, every half minute of a long flight.
-        if self.sky.flight_time > 30.0 && self.tips & TIP_NUDGED == 0 {
-            self.tips |= TIP_NUDGED;
-            self.coach_cd = 30.0;
-            ctx.say(format!("Lost? {}", self.where_house()));
-            return;
-        }
-        if self.sky.flight_time > 30.0 && self.coach_cd == 0.0 {
+        if self.sky.flight_time > 30.0 {
             self.coach_cd = 30.0;
             ctx.say(format!("Lost? {}", self.where_house()));
             return;
@@ -1823,7 +1787,7 @@ fn beside(ear: Vec3, p: Vec3, span: f64) -> Vec3 {
 /// behind) is exaggerated, at the same distance and height. Within `near`
 /// it eases back toward the middle: right up against something, it's in
 /// front of you, not hard left one step and hard right the next.
-fn sharpen(ear: Vec3, facing: f32, p: Vec3, near: f64, widen: f64) -> Vec3 {
+fn sharpen(ear: Vec3, facing: f32, p: Vec3, near: f64) -> Vec3 {
     let (dx, dy) = ((p.x - ear.x) as f64, (p.y - ear.y) as f64);
     let (s, c) = (facing as f64).to_radians().sin_cos();
     let right = dx * c - dy * s;
@@ -1833,7 +1797,7 @@ fn sharpen(ear: Vec3, facing: f32, p: Vec3, near: f64, widen: f64) -> Vec3 {
         return p;
     }
     let a = right.atan2(ahead).to_degrees().abs();
-    let mut bent = a + widen * (2.0 * a).to_radians().sin();
+    let mut bent = a + SHARPEN * (2.0 * a).to_radians().sin();
     let k = (flat / near).min(1.0);
     bent = if bent <= 90.0 { bent * k } else { 180.0 - (180.0 - bent) * k };
     let t = bent.to_radians() * right.signum();
@@ -1843,39 +1807,6 @@ fn sharpen(ear: Vec3, facing: f32, p: Vec3, near: f64, widen: f64) -> Vec3 {
         ear.y + (-s * r2 + c * a2) as f32,
         p.z,
     )
-}
-
-#[cfg(test)]
-mod pan_tests {
-    use super::*;
-
-    fn angle(ear: Vec3, facing: f32, p: Vec3) -> f64 {
-        let (s, c) = (facing as f64).to_radians().sin_cos();
-        let (dx, dy) = ((p.x - ear.x) as f64, (p.y - ear.y) as f64);
-        (dx * c - dy * s).atan2(dx * s + dy * c).to_degrees()
-    }
-
-    #[test]
-    fn a_little_off_center_sounds_clearly_off_and_the_sides_stay_put() {
-        let ear = Vec3::new(5.0, -3.0, 2.0);
-        for facing in [0.0f32, 37.0, 200.0] {
-            for (want, got_near) in [(10.0, 18.6), (-10.0, -18.6), (90.0, 90.0), (0.0, 0.0), (170.0, 161.4), (180.0, 180.0)] {
-                let t = (facing as f64 + want).to_radians();
-                let p = Vec3::new(ear.x + 20.0 * t.sin() as f32, ear.y + 20.0 * t.cos() as f32, 7.0);
-                let q = sharpen(ear, facing, p, 5.0, SHARPEN);
-                let got = angle(ear, facing, q);
-                let diff = ((got - got_near + 540.0).rem_euclid(360.0) - 180.0).abs();
-                assert!(diff < 2.5, "facing {facing}, {want} became {got}");
-                let d0 = (p - ear).length();
-                assert!(((q - ear).length() - d0).abs() < 0.01);
-                assert_eq!(q.z, 7.0);
-            }
-        }
-        // Right up close, a sound off to the side settles toward the middle.
-        let p = Vec3::new(ear.x + 0.5, ear.y + 0.5, 0.0);
-        let got = angle(ear, 0.0, sharpen(ear, 0.0, p, 5.0, SHARPEN));
-        assert!(got > 0.0 && got < 15.0, "{got}");
-    }
 }
 
 impl Play {
@@ -1898,10 +1829,42 @@ impl Play {
             }
             None => {
                 self.geese_passed = true;
-                self.star_on = true;
                 self.star_timer = Some(2.0);
                 teach(&mut self.lessons, "That's it for traffic! Now the fun part, stars. When you hear a blink blink, a star just showed up, somewhere between you and the next house. Turn toward the twinkle. Once you're facing it, the pings lock onto the star, and you'll hear a tick when it's dead ahead. The higher the ping, the higher you are. When it chimes, you're level with it, so fly right through. Turn back to the house and the pings are the roof's again.");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod pan_tests {
+    use super::*;
+
+    fn angle(ear: Vec3, facing: f32, p: Vec3) -> f64 {
+        let (s, c) = (facing as f64).to_radians().sin_cos();
+        let (dx, dy) = ((p.x - ear.x) as f64, (p.y - ear.y) as f64);
+        (dx * c - dy * s).atan2(dx * s + dy * c).to_degrees()
+    }
+
+    #[test]
+    fn a_little_off_center_sounds_clearly_off_and_the_sides_stay_put() {
+        let ear = Vec3::new(5.0, -3.0, 2.0);
+        for facing in [0.0f32, 37.0, 200.0] {
+            for (want, got_near) in [(10.0, 18.6), (-10.0, -18.6), (90.0, 90.0), (0.0, 0.0), (170.0, 161.4), (180.0, 180.0)] {
+                let t = (facing as f64 + want).to_radians();
+                let p = Vec3::new(ear.x + 20.0 * t.sin() as f32, ear.y + 20.0 * t.cos() as f32, 7.0);
+                let q = sharpen(ear, facing, p, 5.0);
+                let got = angle(ear, facing, q);
+                let diff = sky::wrap_degrees(got - got_near).abs();
+                assert!(diff < 2.5, "facing {facing}, {want} became {got}");
+                let d0 = (p - ear).length();
+                assert!(((q - ear).length() - d0).abs() < 0.01);
+                assert_eq!(q.z, 7.0);
+            }
+        }
+        // Right up close, a sound off to the side settles toward the middle.
+        let p = Vec3::new(ear.x + 0.5, ear.y + 0.5, 0.0);
+        let got = angle(ear, 0.0, sharpen(ear, 0.0, p, 5.0));
+        assert!(got > 0.0 && got < 15.0, "{got}");
     }
 }

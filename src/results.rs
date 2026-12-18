@@ -114,11 +114,10 @@ impl State<ChristmasGame> for Results {
             if settled {
                 ctx.reset_to(Title::new());
             }
-        } else if event.pressed() == Some(Key::Return) || act == Some(Act::Action) {
-            if settled {
+        } else if (event.pressed() == Some(Key::Return) || act == Some(Act::Action))
+            && settled {
                 ctx.replace(Play::new(self.mode));
             }
-        }
     }
 
     fn lines(&self, _ctx: &Ctx<ChristmasGame>) -> Vec<String> {

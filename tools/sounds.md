@@ -36,7 +36,6 @@ Loudness is measured in LUFS. Beds and steady loops use integrated loudness:
 | Loops | bells, fire, plate, wrap | -26 |
 | Loops | tree, purr, star | -24 |
 | Beacon | chimney | -21 |
-| Roof obstacle | blower | -21 |
 | Hazards | plane, geese | -20 |
 
 One-shots use their loudest 400 ms ("max momentary"):
@@ -90,17 +89,6 @@ Loop, positioned (mono), 6.00 s.
 - **Source:** Sonniss 2016, ShapingWaves - Wendland Autumn, `SW008_..._Big_Goose_Swarm_Passing_Overhead_Light_Wind.wav`.
 - **Cut:** 48.5 to 55.0 s (the loudest stretch of the flock), with a 0.5 s crossfade.
 - **Description:** A big flock of wild geese honking overhead.
-
-### sfx/blower
-Loop, positioned (mono), 4.00 s.
-- **Sources:**
-  - Freesound 438909 "pump for air bed.wav" by Kiyoshiakira, CC0. https://freesound.org/s/438909/ A real electric air-bed pump running. Cut 4.5 to 9.0 s (the steadiest stretch, level within 0.3 LU), looped with a 0.5 s crossfade.
-  - Freesound 450831 "flag plastic garbage bag flap quick in wind2.wav" by kyles, CC0. https://freesound.org/s/450831/ A plastic bag flapping in the wind. Cut 6.6 to 11.1 s, looped the same way, laid 8 dB under the pump.
-- **Description:** The little electric blower that keeps a giant roof inflatable up: a steady motor whine (about 345 Hz, with harmonics up to 2.8 kHz) over an airy rush, with a soft plastic flutter. It plays at the decoration during the approach, so you can find it and fly over or around it.
-- **Seam:** Both layers are the same 3.9985 s loop, so the mix loops too. That length was picked so the pump's hum lines up in phase at the crossfade. Played three times end to end, the loudness stays within 0.5 LU, and there's no click at the seams.
-- **Balance:** Above 1 kHz is 2.4 dB under the whole (more than half the energy), below 300 Hz is 16 dB under it. The engine's 900 Hz behind-you lowpass takes it from -21.3 to -28.2 LUFS, so you can hear it go behind you.
-- **Level:** -21 LUFS, the same as the chimney beacon. The two share a house but don't blur, because one is a tonal whine and the other is crackle and a bell.
-- **Note:** This replaces the synth placeholder in `src/sound.rs` (a 118 Hz tone plus noise). No upload of a real inflatable blower was found. Fan and HVAC recordings (704393, 719800, 486389, 799531 and others) were tried, but they're nearly all low rumble, 12 to 19 dB down above 1 kHz. A 600 W handheld blower (876914) is bright, but it changes speed all the way through.
 
 ### sfx/gust
 One-shot, positioned (mono), 4.50 s.

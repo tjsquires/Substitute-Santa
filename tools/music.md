@@ -1,8 +1,8 @@
 # Music
 
 Built by `tools/build_music.sh` from the raw files in `sounds_raw/music/`.
-The game doesn't play any `music/...` key yet. These files are ready for when
-code starts them (a Music bus, the flight bed looped under the effects).
+The title, flight and results screens play them on the Music bus; the flight
+bed loops under the effects.
 
 All three default tracks are recordings by United States Air Force bands. Works
 made by US federal employees in their official duties have no copyright

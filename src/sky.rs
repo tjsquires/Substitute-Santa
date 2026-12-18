@@ -78,6 +78,23 @@ const GEESE_CHASE_CLIMB: f64 = 2.5;
 const GEESE_TURN: f64 = 1.5;
 
 /// A (start of the night, about house 12) pair, for this far into the night.
+/// An angle in degrees, wrapped to -180 to 180.
+pub fn wrap_degrees(d: f64) -> f64 {
+    (d + 540.0).rem_euclid(360.0) - 180.0
+}
+
+/// An angle in radians, wrapped to -pi to pi.
+pub fn wrap_radians(mut r: f64) -> f64 {
+    use std::f64::consts::{PI, TAU};
+    while r > PI {
+        r -= TAU;
+    }
+    while r < -PI {
+        r += TAU;
+    }
+    r
+}
+
 fn night(start_late: (f64, f64), difficulty: f64) -> f64 {
     let k = (difficulty / 12.0).clamp(0.0, 1.0);
     start_late.0 + (start_late.1 - start_late.0) * k
@@ -119,7 +136,7 @@ impl Sleigh {
     /// Where (x, y) is from where you face, degrees clockwise, -180 to 180.
     pub fn bearing_to(&self, x: f64, y: f64) -> f64 {
         let abs = (x - self.x).atan2(y - self.y).to_degrees();
-        (abs - self.heading + 540.0).rem_euclid(360.0) - 180.0
+        wrap_degrees(abs - self.heading)
     }
 }
 
@@ -211,7 +228,7 @@ pub enum SkyEvent {
     Gone { id: u32 },
     /// Geese that missed you turned around and are coming after you.
     Chasing { id: u32 },
-    NearMiss { id: u32, kind: Kind },
+    NearMiss { id: u32 },
     Hit { id: u32, kind: Kind },
     /// Clipped a delivery drone.
     DroneHit,
@@ -402,8 +419,6 @@ impl Sky {
         }
     }
 
-    /// Move the next house further off along the same line (practice, so a
-    /// lesson has room).
     /// A drone round this house's roof, starting somewhere random.
     pub fn add_drone(&mut self, rng: &mut Rng) {
         self.drone = Some(Drone { angle: rng.range(0.0, std::f64::consts::TAU), dir: rng.sign(), age: 0.0 });
@@ -435,6 +450,8 @@ impl Sky {
         Zap::Missed
     }
 
+    /// Move the next house further off along the same line (practice, so a
+    /// lesson has room).
     pub fn push_house_out(&mut self, at_least: f64) {
         let d = self.distance_to_house();
         if d < at_least && d > 1.0 {
@@ -793,9 +810,7 @@ impl Sky {
                 // course gets you a face full of feathers.
                 let want = (s.x - h.x).atan2(s.y - h.y);
                 let now = h.vx.atan2(h.vy);
-                let mut turn = want - now;
-                while turn > std::f64::consts::PI { turn -= std::f64::consts::TAU; }
-                while turn < -std::f64::consts::PI { turn += std::f64::consts::TAU; }
+                let turn = wrap_radians(want - now);
                 let a = now + turn.clamp(-steer, steer);
                 let v = h.vx.hypot(h.vy);
                 h.vx = a.sin() * v;
@@ -821,7 +836,7 @@ impl Sky {
                 h.closest = across;
             } else if !h.missed && h.closest < 35.0 && across > h.closest + 2.0 {
                 h.missed = true;
-                out.push(SkyEvent::NearMiss { id: h.id, kind: h.kind });
+                out.push(SkyEvent::NearMiss { id: h.id });
                 if h.angry {
                     h.angry = false;
                     h.chase = f64::MIN_POSITIVE;

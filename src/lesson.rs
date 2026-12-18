@@ -1,5 +1,5 @@
 //! A practice lesson: the game holds still and goes quiet underneath while
-//! the reindeer explain something, a line at a time, like Santa's text.
+//! Santa explains something, a line at a time, like one of his texts.
 
 use hearken::{Bus, Ctx, InputEvent, Key, State};
 

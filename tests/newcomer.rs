@@ -40,8 +40,8 @@
 //!   truth                print the game's real numbers (for telling a bug
 //!                        from a design choice afterwards, never for playing)
 
-use christmas::play::{Play, Probe};
-use christmas::{ChristmasGame, Mode, Title};
+use substitute_santa::play::{Play, Probe};
+use substitute_santa::{ChristmasGame, Mode, Title};
 use hearken::{Call, Headless, InputEvent, Key, Mix};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -335,11 +335,10 @@ impl Session {
             if low.starts_with("star!") {
                 self.stars.1 += 1;
             }
-            if low.contains(" left.") || low.contains("last heart") {
-                if !low.contains("to go") {
+            if (low.contains(" left.") || low.contains("last heart"))
+                && !low.contains("to go") {
                     self.hearts_lost.push(format!("{:.1}: {}", self.t, text.chars().take(70).collect::<String>()));
                 }
-            }
             self.check(&text);
         }
         self.seen_speech = entries.len();
@@ -347,7 +346,7 @@ impl Session {
         for call in self.h.sounds.calls() {
             match call {
                 Call::Play { channel, key, mix, looping, .. } => {
-                    let ch = channel as u64;
+                    let ch = channel;
                     if key.starts_with("music/") {
                         self.log(&format!("music starts: {}", short(&key)));
                         continue;
@@ -382,18 +381,18 @@ impl Session {
                     self.check(&k);
                 }
                 Call::SetMix { channel, mix, .. } | Call::SetMixRamped { channel, mix, .. } => {
-                    if let Some(l) = self.loops.get_mut(&(channel as u64)) {
+                    if let Some(l) = self.loops.get_mut(&{ channel }) {
                         l.1 = mix;
                     }
-                    if let Some(l) = self.shots.get_mut(&(channel as u64)) {
+                    if let Some(l) = self.shots.get_mut(&{ channel }) {
                         l.1 = mix;
                     }
                 }
                 Call::Stop { channel, .. } | Call::Release { channel, .. } => {
-                    if let Some((k, _)) = self.loops.remove(&(channel as u64)) {
+                    if let Some((k, _)) = self.loops.remove(&{ channel }) {
                         self.log(&format!("loop stops: {}", short(&k)));
                     }
-                    self.shots.remove(&(channel as u64));
+                    self.shots.remove(&{ channel });
                 }
                 _ => {}
             }

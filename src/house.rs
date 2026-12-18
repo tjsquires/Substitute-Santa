@@ -448,10 +448,6 @@ impl Room {
         self.dog.as_ref().is_some_and(|d| d.growl_left.is_some())
     }
 
-    pub fn placing(&self) -> bool {
-        self.placing.is_some()
-    }
-
     /// Where the cat is this frame, if there's one still about.
     pub fn cat_pos(&self) -> Option<(f64, f64)> {
         self.cat
@@ -468,6 +464,7 @@ impl Room {
     }
 
     /// The cat is up and padding somewhere, not napping.
+    #[cfg(test)]
     pub fn cat_walking(&self) -> bool {
         self.cat.is_some() && self.cat_mind.goal.is_some()
     }
@@ -580,13 +577,18 @@ impl Room {
         }
     }
 
+    /// Anywhere in the room the cat can stand, away from the walls.
+    fn random_cat_spot(&mut self) -> (f64, f64) {
+        (
+            self.cat_mind.rng.range(-HALF_WIDTH + CAT_WALL, HALF_WIDTH - CAT_WALL),
+            self.cat_mind.rng.range(CAT_WALL, DEPTH - CAT_WALL),
+        )
+    }
+
     /// After a swat: off somewhere well away from you, fast.
     fn cat_bolts(&mut self, c: (f64, f64), hard: f64) {
         for _ in 0..40 {
-            let p = (
-                self.cat_mind.rng.range(-HALF_WIDTH + CAT_WALL, HALF_WIDTH - CAT_WALL),
-                self.cat_mind.rng.range(CAT_WALL, DEPTH - CAT_WALL),
-            );
+            let p = self.random_cat_spot();
             if self.distance(p) > 2.5 && self.cat_can_go(c, p) {
                 self.cat_mind.goal = Some(p);
                 self.cat_mind.speed = CAT_BOLT;
@@ -623,10 +625,7 @@ impl Room {
             }
         }
         for _ in 0..40 {
-            let p = (
-                self.cat_mind.rng.range(-HALF_WIDTH + CAT_WALL, HALF_WIDTH - CAT_WALL),
-                self.cat_mind.rng.range(CAT_WALL, DEPTH - CAT_WALL),
-            );
+            let p = self.random_cat_spot();
             let roomy = self.distance(p) - CAT_RADIUS >= CAT_KEEP_CLEAR + 0.7;
             if roomy && self.cat_can_go(c, p) {
                 return Some(p);
@@ -663,12 +662,10 @@ impl Room {
         let mut out = Vec::new();
         self.wall_cd = (self.wall_cd - dt).max(0.0);
         let walking = walk.x.hypot(walk.y) > STILL;
-        // Rustling presents is as loud as walking.
-        let moving_feet = walking;
         let was_at = (self.x, self.y);
 
         // Walking, and the walls.
-        if moving_feet {
+        if walking {
             let len = walk.x.hypot(walk.y).max(1.0);
             let (nx, ny) = (
                 self.x + walk.x / len * WALK * dt,
@@ -692,6 +689,7 @@ impl Room {
         // Pushing into a wall or a corner isn't moving: you're stood still
         // against it. Only going somewhere, or rustling presents, counts.
         let walking = (self.x - was_at.0).hypot(self.y - was_at.1) > 1e-6;
+        // Rustling presents is as loud as walking.
         let moving = walking || self.placing.is_some();
 
         // Setting presents down, one per hold.
@@ -955,7 +953,6 @@ impl Room {
         }
     }
 
-    /// Where things are, for the status button.
     /// Hold the dog and the stairs off for at least this long: practice
     /// reads its lesson first.
     pub fn hold_off(&mut self, seconds: f64) {
@@ -998,6 +995,7 @@ impl Room {
         self.steps_gap = 0.0;
     }
 
+    /// Where things are, for the status button.
     pub fn describe(&self) -> String {
         let mut parts = Vec::new();
         if self.looking() {
@@ -1161,7 +1159,7 @@ mod tests {
     // 1. The freeze window.
 
     #[test]
-    fn the_freeze_window_shrinks_from_1_1_to_0_5_by_difficulty_6() {
+    fn the_freeze_window_shrinks_from_1_1_to_0_7_by_difficulty_10() {
         let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
         assert!(near(steps_grace(0.0), 1.1));
         assert!(near(steps_grace(-2.0), 1.1));

@@ -1,10 +1,11 @@
-//! JAWS and the arrow keys (Windows only). Copied from Pick Me Up (rust/src/keyhook.rs); the comments below talk about its car, but the keys work the same here: the arrows fly and walk.
+//! JAWS and the arrow keys (Windows only), the same hook Pick Me Up uses: the
+//! arrows fly the sleigh and walk you round the house.
 //!
 //! JAWS binds the arrows to its own reading scripts in every program: its keyboard
 //! hook swallows the press, runs the script, and re-sends the key as a tap about
 //! four times a second, still arriving after the finger lifts. Hearken turns those
-//! taps back into a hold, but the gas and brake lag, and the car keeps going after
-//! you let go (a tester on JAWS, 2026-12-13).
+//! taps back into a hold, but they lag: the sleigh keeps turning after you let go
+//! (a Pick Me Up tester on JAWS, 2026-12-13, with its car).
 //!
 //! The fix audio games have used for twenty years (BGT, then NVGT, from Universal
 //! Speech): our own low-level keyboard hook, installed after JAWS's, so Windows asks

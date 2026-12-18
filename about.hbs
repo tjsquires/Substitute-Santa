@@ -1,0 +1,22 @@
+Pick Me Up: third-party notices
+
+Pick Me Up is built with the software below. Each piece keeps its own licence,
+printed in full here. OpenAL Soft (soft_oal.dll, Windows) is LGPL-2.0-or-later;
+its licence is in OpenAL-Soft-LICENSE.txt and its source is at
+https://github.com/kcat/openal-soft. Symphonia (MPL-2.0) is used unchanged; its
+source is at https://github.com/pdeljanov/Symphonia. The Opus decoder is
+libopus, Copyright Xiph.Org Foundation and contributors, under the BSD 3-Clause
+licence printed below and at https://opus-codec.org/license/.
+
+{{#each overview}}
+- {{{name}}}: {{count}} crate(s)
+{{/each}}
+
+{{#each licenses}}
+==============================================================================
+{{{name}}}
+Used by: {{#each used_by}}{{crate.name}} {{crate.version}}{{#unless @last}}, {{/unless}}{{/each}}
+------------------------------------------------------------------------------
+{{{text}}}
+
+{{/each}}

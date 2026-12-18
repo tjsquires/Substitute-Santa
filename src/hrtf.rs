@@ -45,20 +45,8 @@ const AL_SOURCE_SPATIALIZE_SOFT: ALenum = 0x1214;
 const ALC_HRTF_SOFT: c_int = 0x1992;
 const ALC_HRTF_STATUS_SOFT: c_int = 0x1993;
 
-/// Whether new positioned sounds go through HRTF (an A/B switch for listening tests;
-/// sounds already playing keep the path they started on).
-pub static HRTF_WANTED: AtomicBool = AtomicBool::new(true);
-
-/// Sounds under these keys are world sounds: through HRTF even before their first
-/// position arrives (a loop started at a chosen point gets its position next frame).
-pub const WORLD_KEY_PREFIXES: &[&str] = &[];
-
 /// Positioned sounds really are going through HRTF: set once the backend opens.
 pub static HRTF_ACTIVE: AtomicBool = AtomicBool::new(false);
-
-fn is_world(key: &str, mix: &Mix) -> bool {
-    mix.relative.is_some() || WORLD_KEY_PREFIXES.iter().any(|p| key.starts_with(p))
-}
 
 /// OpenAL channels live in their own id space so they never collide with Kira's.
 const AL_CHANNEL: Channel = 1 << 62;
@@ -254,7 +242,6 @@ impl AlSide {
             .map(|f| ((f.iter().sum::<f32>() / ch as f32).clamp(-1.0, 1.0) * 32767.0) as i16)
             .collect();
         let secs = mono.len() as f64 / rate.max(1) as f64;
-        let spec_rate = rate;
         let mut buf: ALuint = 0;
         // SAFETY: the buffer is filled from a live slice of the stated size.
         unsafe {
@@ -264,7 +251,7 @@ impl AlSide {
                 AL_FORMAT_MONO16,
                 mono.as_ptr() as *const c_void,
                 (mono.len() * 2) as ALsizei,
-                spec_rate as ALsizei,
+                rate as ALsizei,
             );
         }
         self.buffers.insert(key.to_owned(), (buf, secs));
@@ -457,12 +444,8 @@ impl HrtfBackend {
     }
 
     fn try_al(&mut self, key: &str, source: &Source, looping: bool, mix: Mix, from_s: f64) -> Option<Channel> {
-        if !HRTF_WANTED.load(Ordering::Relaxed) {
-            return None;
-        }
-        if !is_world(key, &mix) {
-            return None;
-        }
+        // Only positioned sounds go through HRTF.
+        mix.relative?;
         let al = self.al.as_mut()?;
         let Source::Clip(bytes) = source else { return None };
         match al.play(key, bytes, looping, mix, from_s) {
@@ -602,8 +585,8 @@ mod tests {
     /// Every sound file the game ships decodes for the 3D side.
     #[test]
     fn every_sound_file_decodes() {
-        // A checkout without the sound files (they're not in the repo) has
-        // nothing to check.
+        // A checkout that hasn't opened sounds.enc (tools/seal_sounds.sh)
+        // has nothing to check.
         if !std::path::Path::new("sounds/sfx").exists() {
             return;
         }

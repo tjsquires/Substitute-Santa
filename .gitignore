@@ -8,3 +8,9 @@
 /tools/game_text.txt
 .DS_Store
 *.log
+# OpenAL Soft, put here before a release (Cargo.toml's include).
+/soft_oal.dll
+/libopenal.1.dylib
+/OpenAL-Soft-LICENSE.txt
+# Made from README.md at release (tools/prepare.py).
+/README.html

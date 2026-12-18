@@ -9,8 +9,8 @@ const SR: f32 = SAMPLE_RATE as f32;
 use std::f32::consts::{PI, TAU};
 
 /// Every sound key the game plays, so a test can check each is made.
-#[cfg_attr(not(test), allow(dead_code))]
-pub const SOUNDS: &[&str] = &[
+#[cfg(test)]
+const SOUNDS: &[&str] = &[
     "sfx/bells", "amb/wind", "sfx/chimney", "sfx/plane", "sfx/geese", "sfx/alt", "sfx/alt_good",
     "sfx/low", "sfx/gust", "sfx/hit", "sfx/bounce", "sfx/crash", "sfx/treetops", "sfx/land",
     "sfx/takeoff", "sfx/heart_lost", "sfx/heart_gain", "sfx/church", "sfx/whoosh", "sfx/text",
@@ -278,7 +278,7 @@ fn raw(key: &str) -> Option<Vec<f32>> {
             out = mix(out, tone_d(0.4, 3136.0, 3136.0, 0.2, 8.0), 1.2);
             fit(out, 2.0)
         }
-        "sfx/plate" => fit(mix(tone_d(0.2, 3400.0, 3400.0, 0.25, 12.0), vec![], 0.0), 1.8),
+        "sfx/plate" => fit(tone_d(0.2, 3400.0, 3400.0, 0.25, 12.0), 1.8),
         "sfx/purr" => {
             let n = len(1.5);
             let mut nz = Noise(87);
@@ -395,7 +395,6 @@ fn raw(key: &str) -> Option<Vec<f32>> {
             }
             fit(out, 2.0)
         }
-        // Caught the star: a quick run of chimes going up.
         // A star's out: blink blink, two quick high bells.
         "sfx/star_appear" => {
             let mut out = vec![0.0; len(0.7)];
@@ -403,6 +402,7 @@ fn raw(key: &str) -> Option<Vec<f32>> {
             out = mix(out, bell(0.35, 3136.0, 0.22), 0.16);
             out
         }
+        // Caught the star: a quick run of chimes going up.
         "sfx/star_get" => {
             let mut out = vec![0.0; len(1.0)];
             for (i, f) in [1568.0f32, 1976.0, 2349.0, 2637.0, 3136.0, 3951.0].iter().enumerate() {

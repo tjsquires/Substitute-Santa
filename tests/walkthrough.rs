@@ -1,5 +1,5 @@
-use christmas::play::{Play, Probe, Stage};
-use christmas::{ChristmasGame, Mode, Title};
+use substitute_santa::play::{Play, Probe, Stage};
+use substitute_santa::{ChristmasGame, Mode, Title};
 use hearken::{Headless, InputEvent, Key};
 
 /// The title, past Santa's first-launch text.
@@ -176,7 +176,7 @@ fn losing_the_last_heart_ends_the_night() {
 
 #[test]
 fn christmas_eve_ends_at_sunrise() {
-    let mut h = Headless::new((), Play::with_seed(Mode::Eve, Some(5)).starting_at(599.0));
+    let mut h = Headless::new((), Play::with_seed(Mode::Eve, Some(5)).starting_at(299.0));
     for _ in 0..60 {
         h.frame(1.0 / 30.0);
     }
@@ -293,7 +293,7 @@ fn leaving_from_the_pause_menu_asks_first() {
 
 #[test]
 fn the_score_holds_still_for_a_moment() {
-    let mut h = Headless::new((), Play::with_seed(Mode::Eve, Some(5)).starting_at(599.0));
+    let mut h = Headless::new((), Play::with_seed(Mode::Eve, Some(5)).starting_at(299.0));
     for _ in 0..40 {
         h.frame(1.0 / 30.0);
     }

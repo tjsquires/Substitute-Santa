@@ -1,0 +1,115 @@
+name: release
+
+# Builds the Windows and Linux releases (`hearken release`) and adds them to the
+# GitHub release for the tag. The Mac build is made by hand on a Mac and the
+# release is created then (as a pre-release for test builds); this adds the rest.
+# Players' copies look for updates in this repo's releases, pre-releases included.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and upload to, like v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+  OPENAL_SOFT: "1.24.3"
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Open the sounds
+        env:
+          SANTA_SOUNDS_KEY: ${{ secrets.SANTA_SOUNDS_KEY }}
+        run: tools/seal_sounds.sh --open
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the hearken CLI
+        run: cargo install --locked --git https://github.com/orinks-games/hearken hearken-cli
+      # src/hrtf.rs looks for soft_oal.dll beside the program; Cargo.toml's
+      # include ships it and its license.
+      - name: Fetch OpenAL Soft
+        run: |
+          curl -fsSL -o openal.zip "https://openal-soft.org/openal-binaries/openal-soft-${OPENAL_SOFT}-bin.zip"
+          7z x -y openal.zip -oopenal > /dev/null
+          cp openal/*/bin/Win64/soft_oal.dll .
+          cp openal/*/COPYING OpenAL-Soft-LICENSE.txt
+      # If SDL2.dll didn't land beside the program (Pick Me Up's first CI run),
+      # put Hearken's vendored copy there and release again.
+      - name: Release build
+        env:
+          HEARKEN_UPDATE_SECRET: ${{ secrets.HEARKEN_UPDATE_SECRET }}
+        run: |
+          if ! hearken release --notes=NOTES.md; then
+            home="${CARGO_HOME:-$HOME/.cargo}"
+            dll=$(find "$home/git/checkouts" -path '*vendor/sdl2/windows-x86_64/SDL2.dll' | head -1)
+            test -n "$dll"
+            echo "SDL2.dll was missing; copying $dll"
+            cp "$dll" target/release/
+            hearken release --notes=NOTES.md
+          fi
+          ls -la dist
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.zip dist/*.index.json dist/update-*.json --clobber
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Open the sounds
+        env:
+          SANTA_SOUNDS_KEY: ${{ secrets.SANTA_SOUNDS_KEY }}
+        run: tools/seal_sounds.sh --open
+      # Hearken's Linux build dependencies (its .github/actions/linux-deps).
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake pkg-config gcc-13 g++-13 libspeechd-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxinerama-dev libxss-dev libxfixes-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libdecor-0-dev \
+            libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            libdbus-1-dev libudev-dev libibus-1.0-dev
+          echo "CC=gcc-13" >> "$GITHUB_ENV"
+          echo "CXX=g++-13" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=gcc-13" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the hearken CLI
+        run: cargo install --locked --git https://github.com/orinks-games/hearken hearken-cli
+      - name: Release build
+        env:
+          HEARKEN_UPDATE_SECRET: ${{ secrets.HEARKEN_UPDATE_SECRET }}
+        run: |
+          hearken release --notes=NOTES.md
+          ls -la dist
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/*.zip dist/*.index.json dist/update-*.json --clobber

@@ -12,9 +12,9 @@
 //! in the "exact" scenarios, to hand it one cue perfectly, to see which
 //! cue is the hard one).
 
-use christmas::play::{Play, Probe, Stage};
-use christmas::sky;
-use christmas::{ChristmasGame, Mode};
+use substitute_santa::play::{Play, Probe, Stage};
+use substitute_santa::sky;
+use substitute_santa::{ChristmasGame, Mode};
 use hearken::{Call, Headless, InputEvent, Key};
 use std::collections::{HashMap, VecDeque};
 
@@ -164,8 +164,6 @@ struct Percept {
     t: f64,
     /// The chimney loop, if playing: its pan, its lowpass in Hz and its gain.
     beacon: Option<(f64, f64, f64)>,
-    /// An on-course cue, if the game plays one.
-    on_course: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -183,12 +181,11 @@ enum Heard {
 struct Ears {
     mixes: HashMap<u64, hearken::Mix>,
     beacon: Option<u64>,
-    on_course: Option<u64>,
 }
 
 impl Ears {
     fn new() -> Ears {
-        Ears { mixes: HashMap::new(), beacon: None, on_course: None }
+        Ears { mixes: HashMap::new(), beacon: None }
     }
 
     /// Everything played since the last frame, as heard.
@@ -198,10 +195,9 @@ impl Ears {
         for call in h.sounds.calls() {
             match call {
                 Call::Play { channel, key, mix, looping, .. } => {
-                    let ch = channel as u64;
+                    let ch = channel;
                     match key.as_str() {
                         "sfx/chimney" if looping => self.beacon = Some(ch),
-                        "sfx/on_course" if looping => self.on_course = Some(ch),
                         "sfx/alt" => pings.push((ch, false)),
                         "sfx/alt_good" => pings.push((ch, true)),
                         "sfx/yard" => heard.push(Heard::Yard),
@@ -215,15 +211,12 @@ impl Ears {
                     self.mixes.insert(ch, mix);
                 }
                 Call::SetMix { channel, mix, .. } | Call::SetMixRamped { channel, mix, .. } => {
-                    self.mixes.insert(channel as u64, mix);
+                    self.mixes.insert(channel, mix);
                 }
                 Call::Stop { channel, .. } | Call::Release { channel, .. } => {
-                    let ch = channel as u64;
+                    let ch = channel;
                     if self.beacon == Some(ch) {
                         self.beacon = None;
-                    }
-                    if self.on_course == Some(ch) {
-                        self.on_course = None;
                     }
                     self.mixes.remove(&ch);
                 }
@@ -241,11 +234,7 @@ impl Ears {
         let beacon = self.beacon.and_then(|ch| self.mixes.get(&ch)).map(|m| {
             (m.pan as f64, m.lowpass_hz.map_or(20000.0, |hz| hz as f64), m.gain as f64)
         });
-        let on_course = self
-            .on_course
-            .and_then(|ch| self.mixes.get(&ch))
-            .is_some_and(|m| m.gain > 0.05);
-        (Percept { t: 0.0, beacon, on_course }, heard)
+        (Percept { t: 0.0, beacon }, heard)
     }
 }
 
@@ -366,14 +355,14 @@ impl Player {
     }
 
     /// The beacon as heard `delay` ago, with the ear's wobble.
-    fn beacon(&mut self) -> Option<(f64, bool, bool)> {
+    fn beacon(&mut self) -> Option<(f64, bool)> {
         let p = *self.seen.front()?;
         let (pan, lp, gain) = p.beacon?;
         if self.hu.brakes_when_loud && gain > 0.45 {
             self.brake = true;
         }
         let pan = (pan + self.noise.gauss() * self.hu.pan_noise).clamp(-1.0, 1.0);
-        Some((pan, lp < self.behind_hz, p.on_course))
+        Some((pan, lp < self.behind_hz))
     }
 
     /// The keys to hold this frame. `truth` is (bearing,
@@ -492,11 +481,11 @@ impl Player {
         }
         let heard = if self.oracle.bearing {
             let b = truth.0.to_radians();
-            Some((b.sin(), b.cos() < -0.3, false))
+            Some((b.sin(), b.cos() < -0.3))
         } else {
             self.beacon()
         };
-        let Some((pan, behind, on_course)) = heard else {
+        let Some((pan, behind)) = heard else {
             self.turn = None;
             return;
         };
@@ -507,15 +496,7 @@ impl Player {
             self.turn = Some(d);
             self.turn_until = f64::MAX;
             self.turn_next = t + 0.1;
-        } else if on_course {
-            self.turn = None;
-            self.turn_next = t + 0.1;
-        } else if pan.abs() > 0.35 {
-            self.side_hint = toward;
-            self.turn = Some(toward);
-            self.turn_until = f64::MAX;
-            self.turn_next = t + 0.1;
-        } else if pan.abs() > self.hu.dead_zone && !self.hu.taps {
+        } else if pan.abs() > 0.35 || (pan.abs() > self.hu.dead_zone && !self.hu.taps) {
             self.side_hint = toward;
             self.turn = Some(toward);
             self.turn_until = f64::MAX;

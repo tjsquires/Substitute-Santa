@@ -148,8 +148,6 @@ DOG_GRAB="$F/398730_dog_eat_treat_grab_wav.mp3"
 DOG_CHEW="$F/456376_Chewing_Dog_Eats_Crunchy_Crackers.mp3"
 COOKIE="$F/797763_cookie_crunch.mp3"
 CHIMES="$F/660493_Chimes_Sparkle.mp3"
-AIRBED_PUMP="$F/438909_pump_for_air_bed_wav.mp3"
-BAG_FLAP="$F/450831_flag_plastic_garbage_bag_flap_quick_in_wind2_wav.mp3"
 KID="$E/kid_sfx_c.mp3"
 
 WIND_LOOP="$S/sonniss2018/Soundrangers - Wind/wind_blustery_08_loop.wav"
@@ -331,22 +329,6 @@ fi
 if want sfx/star_get; then
   clip "$BELL_TREE" 68.15 69.25 "$(t star_get)" 1 0.005 0.4
   finish "$(t star_get)" M -18 sfx/star_get
-fi
-
-# A giant inflatable on the roof: its little electric blower humming
-# steadily (a real air-bed pump: a 345 Hz motor whine over an airy rush),
-# with a plastic bag flapping quietly on top for the vinyl flutter. Both are
-# cut to the same 4.0 s loop (0.5 s crossfades), so the mix loops too. The
-# pump's loop length (3.9985 s) puts its hum back in phase at the seam.
-if want sfx/blower; then
-  clip "$AIRBED_PUMP" 4.5 8.9985 "$(t blow_raw)" 1
-  loop "$(t blow_raw)" 0.5 "$(t blow_l)"
-  level "$(t blow_l)" I -20 "$(t blow)"
-  clip "$BAG_FLAP" 6.6 11.0985 "$(t flap_raw)" 1
-  loop "$(t flap_raw)" 0.5 "$(t flap_l)"
-  level "$(t flap_l)" I -20 "$(t flap)"
-  mix "$(t blower)" "$(t blow)@0@0" "$(t flap)@0@-8"
-  finish "$(t blower)" I -21 sfx/blower
 fi
 
 # =============================================================== house

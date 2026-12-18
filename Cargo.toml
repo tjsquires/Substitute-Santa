@@ -1,5 +1,5 @@
 [package]
-name = "christmas"
+name = "substitute-santa"
 description = "Santa's on vacation: fly the sleigh, land on roofs, deliver the presents"
 version = "0.1.0"
 edition = "2021"
@@ -33,8 +33,17 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [package.metadata.hearken]
-# Shipped beside the program in a release.
-include = ["sounds"]
+app-name = "Substitute Santa"
+bundle-id = "net.tjsquires.substitute-santa"
+update-key = "ed25519:c2ed60697244cce2a086e3d307dc4af3f22fc5b9ac51ffe14eb6f2ba7d359658"
+# Shipped beside the program in a release. OpenAL Soft (3D sound) is put in
+# the project folder before a release: soft_oal.dll by CI on Windows,
+# libopenal.1.dylib (built for macOS 11+) by hand on a Mac. Whichever is
+# missing is skipped. README.html is made from README.md by the prepare step.
+# THIRD-PARTY-NOTICES.txt: `cargo about generate about.hbs -o THIRD-PARTY-NOTICES.txt`
+# (rerun it when dependencies change).
+prepare = "tools/prepare.py"
+include = ["sounds", "README.html", "LICENSE.md", "THIRD-PARTY-NOTICES.txt", "soft_oal.dll", "libopenal.1.dylib", "OpenAL-Soft-LICENSE.txt"]
 # Pack the sounds: the Sonniss license forbids shipping them as loose files.
 pack = true
 # Released copies update themselves from this repo's GitHub releases,

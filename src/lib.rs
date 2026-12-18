@@ -25,13 +25,11 @@ pub use results::Results;
 pub use run::Mode;
 pub use title::Title;
 
-/// The game's name, in one place until it has a real one.
+/// The game's name, in one place.
 pub const NAME: &str = "Substitute Santa";
 
 /// The help document, compiled in.
 pub const HELP: &str = include_str!("../help.md");
-/// The same document for the touch screen.
-pub const HELP_TOUCH: &str = include_str!("../help_touch.md");
 
 pub struct ChristmasGame;
 
@@ -62,7 +60,7 @@ impl hearken::Game for ChristmasGame {
     fn sound() -> SoundConfig {
         SoundConfig {
             // Sky distances: a plane 80 m off is clear; the house interior
-            // is scaled up three times so a room still has space in it.
+            // is scaled up (play.rs's ROOM_SCALE) so a room still has space in it.
             spatial: SpatialConfig {
                 min_distance: 14.0,
                 max_distance: 400.0,
@@ -183,8 +181,6 @@ impl Action for Act {
     }
 }
 
-/// Page Up and Page Down: the music up or down a notch, saved at once.
-/// True when the event was one of them.
 /// A control as a prompt names it, with PlayStation names on a PlayStation
 /// pad: Hearken says "the A button" for every pad, but a DualSense has a
 /// cross there, and players call it X.
@@ -226,6 +222,8 @@ pub fn playstation_names(name: &str) -> String {
     s.replace('\u{1}', "the X button")
 }
 
+/// Page Up and Page Down: the music up or down a notch, saved at once.
+/// True when the event was one of them.
 pub fn music_keys(ctx: &mut hearken::Ctx<ChristmasGame>, event: &hearken::InputEvent) -> bool {
     let step: i32 = match ctx.action_for(event) {
         Some(Act::MusicUp) => 10,

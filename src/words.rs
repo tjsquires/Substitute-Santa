@@ -141,7 +141,6 @@ pub fn hour_name(h: u32) -> String {
     }
 }
 
-/// A line with its first letter capitalized: control names start "the ...".
 /// "a, b and c".
 pub fn and_list(items: &[&str]) -> String {
     match items {
@@ -151,6 +150,7 @@ pub fn and_list(items: &[&str]) -> String {
     }
 }
 
+/// A line with its first letter capitalized: control names start "the ...".
 pub fn cap(s: &str) -> String {
     let mut c = s.chars();
     match c.next() {
@@ -196,21 +196,6 @@ pub fn side(rel: f64) -> &'static str {
         "from behind"
     } else {
         "from the left"
-    }
-}
-
-/// How far above or below you something is: "a little above you".
-pub fn height_word(dz: f64) -> &'static str {
-    if dz > 6.0 {
-        "above you"
-    } else if dz > 2.0 {
-        "a little above you"
-    } else if dz < -6.0 {
-        "below you"
-    } else if dz < -2.0 {
-        "a little below you"
-    } else {
-        "right at your height"
     }
 }
 

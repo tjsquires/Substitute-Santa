@@ -8,7 +8,7 @@ pub enum Mode {
     Eve,
     /// Until the hearts run out.
     Endless,
-    /// No clock, no score, nothing to lose: the reindeer teach you.
+    /// No clock, no score, nothing to lose: Santa teaches you.
     Practice,
 }
 
@@ -36,7 +36,7 @@ pub const COOKIE_POINTS: u32 = 25;
 /// Seconds of flying a delivery can take and still earn a speed bonus.
 pub const QUICK_SECONDS: f64 = 40.0;
 
-/// What a finished delivery earned, for the line spoken on takeoff.
+/// What a finished delivery earned.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Delivery {
     pub presents: u32,
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn hearts_stop_at_zero_and_cookies_cap_them() {
         let mut r = Run::new(Mode::Endless);
-        assert!(r.cookies() == false && r.hearts == MAX_HEARTS && r.score == COOKIE_POINTS);
+        assert!(!r.cookies() && r.hearts == MAX_HEARTS && r.score == COOKIE_POINTS);
         assert!(!r.lose_heart());
         assert!(r.cookies());
         assert_eq!(r.hearts, MAX_HEARTS);

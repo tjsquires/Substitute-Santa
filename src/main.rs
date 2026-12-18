@@ -1,9 +1,9 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
-//! `christmas`: the game's entry point.
+//! `substitute-santa`: the game's entry point.
 
 fn main() {
-    christmas::keyhook::start();
-    std::process::exit(hearken::run::<christmas::ChristmasGame>((), || {
-        Box::new(christmas::Title::new())
+    substitute_santa::keyhook::start();
+    std::process::exit(hearken::run::<substitute_santa::ChristmasGame>((), || {
+        Box::new(substitute_santa::Title::new())
     }));
 }
