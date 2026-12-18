@@ -376,27 +376,28 @@ impl Play {
         // Up close, things settle to the middle instead of flipping side to
         // side with every step: a meter and a bit in the house, a rooftop
         // in the sky.
-        // With real 3D on, things go where they are: only the settle up
-        // close stays, so nothing flips round as you pass over it.
+        // With real 3D on, things go where they are in the sky; in the
+        // house they still pan by how far across they are (glide).
         let real = crate::hrtf::HRTF_ACTIVE.load(std::sync::atomic::Ordering::Relaxed);
         match (self.stage.is(Stage::Flying), real) {
             // Flying, real 3D: things are exactly where they are.
             (true, true) => p,
             (true, false) => sharpen(self.ear.0, self.ear.1, p, 12.0),
-            (false, true) => p,
-            (false, false) => beside(self.ear.0, p, ROOM_PAN_SPAN * ROOM_SCALE as f64),
+            (false, _) => beside(self.ear.0, p, ROOM_PAN_SPAN * ROOM_SCALE as f64),
         }
     }
 
-    /// A room loop's place, with real 3D on: its true distance, but its
-    /// direction turns toward the truth at a steady rate, so walking right
-    /// past something sweeps it round you instead of snapping it there.
+    /// A room loop's place, with real 3D on: its true distance, its
+    /// direction by how far across it is (`beside`), turning there at a
+    /// steady rate, so walking right past something sweeps it round you
+    /// instead of snapping it there.
     fn glide(&mut self, i: usize, p: Vec3, dt: f64) -> Vec3 {
         if !crate::hrtf::HRTF_ACTIVE.load(std::sync::atomic::Ordering::Relaxed) {
             return self.at(p);
         }
         let ear = self.ear.0;
-        let (dx, dy) = ((p.x - ear.x) as f64, (p.y - ear.y) as f64);
+        let q = beside(ear, p, ROOM_PAN_SPAN * ROOM_SCALE as f64);
+        let (dx, dy) = ((q.x - ear.x) as f64, (q.y - ear.y) as f64);
         let dist = dx.hypot(dy);
         let truth = dx.atan2(dy);
         let dir = match self.room_dirs[i] {
@@ -1734,8 +1735,9 @@ impl Play {
 /// still in front of something doesn't wobble.
 const SHARPEN: f64 = 25.0;
 /// In the house, pan says how far to the side something is, not its angle:
-/// this many meters to your right is all the way right.
-const ROOM_PAN_SPAN: f64 = 3.0;
+/// this many meters to your right is all the way right. A meter across is
+/// about 30 degrees, so a cat a step to one side is clearly to that side.
+const ROOM_PAN_SPAN: f64 = 2.0;
 /// Straight behind you in the house, this much quieter again.
 const ROOM_BEHIND_DIM: f64 = 0.15;
 /// Seconds for your ears to catch up with a step in the house.
