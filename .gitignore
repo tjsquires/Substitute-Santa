@@ -1,8 +1,7 @@
 /target
 /dist
-# The sounds are licensed (Sonniss and others) and only ship sealed inside a
-# release's encrypted sounds.pak, never as loose files: they stay out of the repo.
-# Without them the game plays its built-in placeholder sounds.
+# The sounds are licensed (Sonniss and others) and never go out as loose
+# files: the repo has them encrypted in sounds.enc (tools/seal_sounds.sh).
 /sounds/
 /sounds_raw/
 # Local notes.

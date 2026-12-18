@@ -16,6 +16,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      # The real sounds, from the encrypted sounds.enc. Forks don't have the
+      # secret, so they build with the placeholder sounds.
+      - name: Open the sounds
+        shell: bash
+        env:
+          SANTA_SOUNDS_KEY: ${{ secrets.SANTA_SOUNDS_KEY }}
+        run: tools/seal_sounds.sh --open
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Test

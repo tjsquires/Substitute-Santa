@@ -19,4 +19,4 @@ cargo install --git https://github.com/orinks-games/hearken hearken-cli
 hearken play --source
 ```
 
-The sound files aren't in this repo. Most of them are licensed recordings that may only ship sealed inside a release, so a build from source plays the game's built-in placeholder sounds instead. `tools/sounds.md` lists where every sound came from.
+The sounds are in the repo as one encrypted file, `sounds.enc`. Most of them are licensed recordings that may only ship sealed inside a release, so without the key a build from source plays the game's built-in placeholder sounds instead. `tools/sounds.md` lists where every sound came from.
