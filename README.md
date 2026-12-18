@@ -20,3 +20,7 @@ hearken play --source
 ```
 
 The sounds are in the repo as one encrypted file, `sounds.enc`. Most of them are licensed recordings that may only ship sealed inside a release, so without the key a build from source plays the game's built-in placeholder sounds instead. `tools/sounds.md` lists where every sound came from.
+
+## License
+
+The code and text are under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): use them, change them and share them for anything that isn't making money, and keep the `Required Notice:` line that credits me. The sounds keep their own licenses (see `tools/sounds.md`), and Hearken has its own.
