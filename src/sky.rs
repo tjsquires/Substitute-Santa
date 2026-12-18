@@ -151,13 +151,13 @@ pub const DRONE_HEIGHT: f64 = 4.5;
 /// Get this close to it and you clip it.
 pub const DRONE_REACH: f64 = 4.0;
 pub const DRONE_REACH_UP: f64 = 3.0;
-/// Comet's lantern reaches this far, this many degrees either side of dead ahead.
+/// Rudolph's nose reaches this far, this many degrees either side of dead ahead.
 pub const ZAP_RANGE: f64 = 70.0;
 pub const ZAP_AIM: f64 = 12.0;
-/// Seconds before the lantern can flash again.
+/// Seconds before the nose can flash again.
 pub const ZAP_RECHARGE: f64 = 2.0;
 
-/// What a press of the lantern did.
+/// What a press of the nose did.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Zap {
     /// Still recharging.
@@ -263,7 +263,7 @@ pub struct Sky {
     drone_safe: f64,
     /// A drone has turned up tonight.
     seen_drone: bool,
-    /// Seconds till the lantern can flash again.
+    /// Seconds till the nose can flash again.
     zap_in: f64,
     /// Chance a flock of geese turns around and chases you.
     pub geese_anger: f64,
@@ -420,7 +420,7 @@ impl Sky {
         })
     }
 
-    /// Flash Comet's lantern straight ahead.
+    /// Flash Rudolph's nose straight ahead.
     pub fn zap(&mut self) -> Zap {
         if self.zap_in > 0.0 {
             return Zap::Recharging;

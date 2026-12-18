@@ -675,7 +675,7 @@ impl Play {
             ctx.say(format!("{why} And that was your last heart."));
             self.end(ctx, true);
         } else if self.run.mode == Mode::Practice {
-            ctx.say(format!("{why} Don't worry, that one's on the house. It's practice."));
+            ctx.say(format!("{why} I ran out of usage before I had Clause Bot code in the hearts simulation. Lucky you!"));
         } else {
             ctx.say(format!("{why} {} left.", words::hearts(self.run.hearts)));
         }
@@ -942,7 +942,7 @@ impl Play {
                 ctx.audio.play("sfx/at_tree", Bus::EFFECTS);
                 let lesson = self.run.mode == Mode::Practice && self.run.delivered == 0;
                 let line = if lesson {
-                    teach(&mut self.lessons, format!("Hear that jingle? You made it to the tree. Anything you reach in a house jingles like that. Hold {act} to set the present down, and don't let go till you hear it land."));
+                    teach(&mut self.lessons, format!("Hear that jingle? You made it to the tree. Anything you reach in a house jingles like that. Hold {act} to set the present down, and don't let go till you hear it land. Because you're taking my place this year, you'll also know what each present is. For better or worse. Ho ho hooo!"));
                     return;
                 } else if !self.chatty() {
                     return;
@@ -1303,8 +1303,8 @@ impl State<ChristmasGame> for Play {
             return;
         }
         let night = match self.run.mode {
-            Mode::Eve => "It's 11 PM on Christmas Eve. You've got till sunrise. Go!",
-            _ => "Endless mode. No clock, just you and three hearts. Good luck.",
+            Mode::Eve => "It's 9 PM on Christmas Eve. You've got till sunrise. Go!",
+            _ => "Just you and three hearts. Good luck.",
         };
         ctx.say(format!(
             "{night} Up, up and away! {}",
@@ -1518,9 +1518,9 @@ impl Play {
         let fam = self.family();
         Some(match self.run.delivered {
             0 => format!("Down the chimney! You're in the {fam}' living room, right by the fireplace. Hear the buzzing lights and that jingly ornament? That's the tree. Walk over to it."),
-            1 => format!("The {fam} have a dog. When it growls, press {act} quick to toss it a treat. Then do the present like last time. Dogs love me. Mostly because of the treats."),
-            2 => format!("Somebody at the {fam}' is a light sleeper, and you've got two presents this time. When you hear them coming down the stairs, you've got a few seconds. Either finish up and get back up the chimney, or hide in a corner. The corner jingles when you're in it. Then don't move a muscle till they go back to bed. Rustling paper counts as moving. Ask me how I know."),
-            3 => format!("There's a cat in here, purring somewhere on the floor. Walk around him, not through him. And since cats are a real pain, he'll get up and come after you, too. Be quick. You might have to lead him away from the tree first. There's also a plate of cookies. Follow the clinking and press {act} to eat. On a real night, that wins you back a heart."),
+            1 => format!("The {fam} have a dog. When it growls, press {act} quick to toss it a treat. Then do the present like last time. Dogs love me. You're not me, so I'm giving you treats. Anyway, Santa rule number one is don't wake people up. Ho ho hooo! Dogs bark, so surely you can put that together!"),
+            2 => format!("Somebody at the {fam}' is a light sleeper, and you've got two presents this time. When you hear them coming down the stairs, you've got a few seconds. Either finish up and get back up the chimney, or hide in a corner. The corner jingles when you're in it. Then don't move a muscle till they go back to bed. Rustling paper counts as moving. Ask me how I know. Just know that if you hide, they take time to search the house. That's precious time you could be making people happy. But if you rush it, they see you. Remember what we talked about? We didn't? Santa is never seen. Ho ho hooo!"),
+            3 => format!("There's a cat in here, purring somewhere on the floor. Walk around him, not through him. And since cats are a real pain, he'll get up and come after you, too. Be quick. You might have to lead him away from the tree first. There's also a plate of cookies. Follow the clinking and press {act} to eat. On a real night, that wins you back a heart. PS, Santa is a dog person. Stupid cats. Except Bynx. And Chomper. The rest of them can drink spoiled milk! Ho ho hooo!"),
             _ => format!("The {fam}' living room."),
         })
     }
@@ -1595,7 +1595,7 @@ impl Play {
             let line = if self.heard_comet {
                 "Missed it. Turn around and come back."
             } else {
-                "Missed it. No big deal, I do it all the time. Turn around and come back. The reindeer slow down in the yard, so you can turn pretty tight. Well, they do early in the night. Comet's the navigator, and he gets tired, so the later it gets, the more of the work he leaves to you. He also farts a lot. Be ready for that. Ho ho hooo!"
+                "Missed it. No big deal, I guess. I never miss. Turn around and come back. The reindeer slow down in the yard, so you can turn pretty tight. Well, they do early in the night. Comet's the navigator, and he gets tired, so the later it gets, the more of the work he leaves to you. He also farts a lot. Be ready for that. Ho ho hooo!"
             };
             self.heard_comet = true;
             teach(&mut self.lessons, line);
@@ -1607,7 +1607,7 @@ impl Play {
         match self.run.delivered {
             1 => {
                 self.tips |= TIP_DONE;
-                teach(&mut self.lessons, "Nice! That's the whole job. Seriously, that's it. Each of the next few houses adds one new thing to worry about.");
+                teach(&mut self.lessons, "Nice! That's the whole job. Seriously, that's it. Okay, well, that's the job, all right, but there are, well, problems. Ho ho hooo! Each of the next few houses adds one new thing to worry about.");
             }
             4 => {
                 let lesson = "Next up, traffic. A plane's coming as soon as I'm done talking. You'll hear which side it's on, and whether it's above you, below you, or right at your height. If it's right at your height, climb or dive, your pick. Geese after that.";
@@ -1641,7 +1641,7 @@ impl Play {
                     self.sky.add_drone(&mut self.rng);
                 }
                 let act = crate::control_name(ctx, Act::Action);
-                teach(&mut self.lessons, format!("Last thing, I promise. Delivery drones. Some company's trying to muscle in on Christmas, and their drones circle the roofs so nobody else can land. Rude. This house has one. Listen for the whine. Turn toward it, and when it ticks, press {act}. Comet flashes his lantern right in its little camera, and down it goes. On a real night, that gets you extra time. Then come round and land."));
+                teach(&mut self.lessons, format!("Last thing, I promise. Delivery drones. Some company's trying to muscle in on Christmas, and their drones circle the roofs so nobody else can land. Rude. This house has one. Listen for the whine. Turn toward it, and when it ticks, press {act}. Rudolph uses that red nose to shine so bright and mess up the drone! Ho ho hoooo! Man, watching someone's air fryer I didn't deliver be late brings me great joy. On a real night, that gets you extra time in Timed mode and points in Endless mode. Then come round and land."));
             }
             n if n >= 5 && !self.practice_done => {
                 self.practice_done = true;
@@ -1661,7 +1661,7 @@ impl Play {
 
 
 impl Play {
-    /// Comet's lantern: down goes a drone you're facing.
+    /// Rudolph's nose: down goes a drone you're facing.
     fn flash(&mut self, ctx: &mut Ctx<ChristmasGame>) {
         match self.sky.zap() {
             sky::Zap::Recharging => {}
@@ -1669,7 +1669,7 @@ impl Play {
                 ctx.audio.play("sfx/flash", Bus::EFFECTS);
                 if self.sky.drone.is_none() && self.chatty() {
                     let brake = crate::control_name(ctx, Act::Brake);
-                    ctx.say(format!("That's Comet's lantern, for drones. There's no land button. Just come in slow, hold {brake}, and fly low over the chimney."));
+                    ctx.say(format!("That's Rudolph's nose, for drones. There's no land button. Just come in slow, hold {brake}, and fly low over the chimney."));
                 }
             }
             sky::Zap::Downed(x, y, z) => {

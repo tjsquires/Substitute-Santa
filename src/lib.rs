@@ -44,7 +44,7 @@ pub struct Saved {
     pub best_endless: u32,
     #[serde(default)]
     pub heard_intro: bool,
-    /// Finished Practice flight once: the title stops starting on it.
+    /// Finished Practice Mode once: the title stops starting on it.
     #[serde(default)]
     pub practiced: bool,
 }

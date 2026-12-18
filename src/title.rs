@@ -22,7 +22,7 @@ impl Default for Title {
     }
 }
 
-const PRACTICE: &str = "Practice flight";
+const PRACTICE: &str = "Practice Mode";
 
 /// Start a night, with Santa's hiring message the first time.
 fn start(ctx: &mut Ctx<ChristmasGame>, mode: Mode) {
@@ -78,7 +78,7 @@ impl Menu for Title {
                 start(ctx, Mode::Eve)
             })
             .help(format!("You get {} minutes to deliver as many presents as you can!", crate::words::number_word((crate::run::NIGHT_SECONDS / 60.0).round() as u32))),
-            MenuItem::new("Endless", |_s: &mut Self, ctx: &mut Ctx<ChristmasGame>| {
+            MenuItem::new("Endless Mode", |_s: &mut Self, ctx: &mut Ctx<ChristmasGame>| {
                 start(ctx, Mode::Endless)
             })
             .help("Keep delivering till your hearts run out. Every house gets a little harder!"),
@@ -106,7 +106,7 @@ impl Menu for Title {
             MenuItem::new("Help", |_s: &mut Self, ctx: &mut Ctx<ChristmasGame>| {
                 ctx.push(crate::helpdoc::HelpReader::new(HELP))
             })
-            .help("How to play, in case Santa's text didn't cover it. It didn't."),
+            .help("How to play. The game's manual."),
         ];
         if !platform::MOBILE {
             items.push(

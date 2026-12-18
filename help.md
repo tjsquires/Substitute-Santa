@@ -18,13 +18,13 @@ In this help, Down arrow reads the next line and Up arrow goes back one. Right a
 
 ## The two modes
 
-Timed mode is one Christmas Eve, five minutes long, from 11 PM until sunrise. A church bell rings every hour so you know how the night's going. Deliver as many presents as you can before the sun comes up.
+Timed mode is one Christmas Eve, five minutes long, from 9 PM until sunrise. A church bell rings every hour so you know how the night's going. Deliver as many presents as you can before the sun comes up.
 
 Endless keeps going until your hearts run out. Every house gets a little busier than the last.
 
-## Practice flight
+## Practice Mode
 
-New to the sleigh? Pick Practice flight on the title menu. It's Santa's sleigh simulator. There's no clock or score, and nothing costs you a heart. Santa talks you through your first landing. After that, each house adds one new thing. First a dog, then footsteps on the stairs, then a cat and some cookies, then planes and geese, then a star, and last of all, a delivery drone.
+New to the sleigh? Pick Practice Mode on the title menu. It's Santa's sleigh simulator. There's no clock or score, and nothing costs you a heart. Santa talks you through your first landing. After that, each house adds one new thing. First a dog, then footsteps on the stairs, then a cat and some cookies, then planes and geese, then a star, and last of all, a delivery drone.
 
 ## Hearts
 
@@ -70,7 +70,7 @@ Later in the night, a gust of wind might shove you sideways as you come into a y
 
 From the second house on, some roofs have a delivery drone circling them. Some company's trying to muscle in on Christmas. The yard line ends with "Drone!" when there's one, and you'll hear it whining round the roof, right at the height you come in to land. Fly into it and you lose a heart and get knocked back.
 
-Turn toward the whine. When you hear a tick, it's dead ahead, so press Space, or A on a controller. Comet flashes his lantern in its camera and down it goes. In Timed mode that's 5 more seconds on the clock, and in Endless it's 40 points. The lantern takes a couple of seconds to recharge, so aim first. Then come round and land.
+Turn toward the whine. When you hear a tick, it's dead ahead, so press Space, or A on a controller. Rudolph shines his nose in its camera and down it goes. In Timed mode that's 5 more seconds on the clock, and in Endless it's 40 points. The lantern takes a couple of seconds to recharge, so aim first. Then come round and land.
 
 ## Planes and geese
 

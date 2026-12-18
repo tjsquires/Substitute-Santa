@@ -18,7 +18,7 @@ fn said(h: &Headless<ChristmasGame>) -> String {
 #[test]
 fn a_new_player_starts_on_practice_flight() {
     let h = start();
-    assert!(h.spoken()[1].starts_with("Practice flight."), "{}", said(&h));
+    assert!(h.spoken()[1].starts_with("Practice Mode."), "{}", said(&h));
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn the_title_lists_both_nights() {
     h.press(Key::Home);
     h.clear();
     h.press(Key::Down);
-    assert!(said(&h).starts_with("Endless."), "{}", said(&h));
+    assert!(said(&h).starts_with("Endless Mode."), "{}", said(&h));
 }
 
 #[test]

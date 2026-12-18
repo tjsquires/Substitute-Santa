@@ -4,7 +4,7 @@
 pub const INTRO: &[&str] = &[
     "New text from Santa. Ho ho ho! So, big news. Mrs. Claus and I are taking Christmas off. We're going to the Bahamas. She booked it back in July. She put on that one outfit, sang \"Santa Baby\" to me, and, well, anyway. Suffice it to say, I'm busy this year.",
     "The elves say you're the best sleigh driver who answered the ad. You were also the only one who answered the ad. Just remember, if Christmas gets ruined, that's squarely on your shoulders. Ho ho hooo!",
-    "Before I fly out, I'll take you through a practice run in my fancy new sleigh simulator. I vibe coded it! Just pick Practice flight on the menu, and we'll get started. Ho ho hooooo!",
+    "Before I fly out, I'll take you through a practice run in my fancy new sleigh simulator. I vibe coded it! Just pick Practice Mode on the menu, and we'll get started. Ho ho hooooo!",
     "Or don't, and rely on the manual. Whatever flies your sleigh.",
 ];
 
@@ -17,17 +17,18 @@ pub const SANTA_TEXTS: &[&str] = &[
     "Text from Santa. Some guy asked if I was Santa. I told him I'm his cousin, Randy. Randy's having a great time.",
     "Text from Santa. The elves want to know if you're eating the cookies. Don't answer that. I already know.",
     "Text from Santa. A pina colada is just eggnog on vacation. I've had four. For research.",
-    "Text from Santa. Mrs. Claus built the workshop out of sand. It's nicer than the real one. The elves can never know.",
-    "Text from Santa. You're a natural. Don't tell the reindeer I said that, they'll want a raise.",
+    "Text from Santa. Mrs. Claus built the workshop out of sand. It's nicer than the real one.",
+    "Text from Santa. You're a natural.",
     "Text from Santa. Tried snorkeling. Got my beard stuck in the snorkel. Mrs. Claus took more pictures.",
-    "Text from Santa. Is it almost morning there? Keep going! Mrs. Claus says I have to stop texting you now. This is my last one. Probably.",
+    "Text from Santa. Hey, just ignore that last picture I sent you. I meant to send it to Mrs. Claus for next Christmas when I'm away.",
 ];
 
 pub const FAMILIES: &[&str] = &[
-    "Hendersons", "Garcias", "Nguyens", "Kowalskis", "Okafors", "Patels", "Johanssons", "Murphys",
-    "Rossis", "Kims", "Abernathys", "Delgados", "Fitzgeralds", "Haddads", "Lindqvists", "Mbekis",
+    "Hendersons", "Garcias", "Nguyens", "Kowalskis", "Patels", "Johanssons", "Murphys",
+    "Rosses", "Kims", "Abernathys", "Delgados", "Fitzgeralds", "Lindqvists",
     "O'Briens", "Petrovs", "Silvas", "Tanakas", "Van Dykes", "Weinbergs", "Yamamotos", "Zielinskis",
-    "Baptistes", "Coopers", "Dubois", "Eriksens", "Gallaghers", "Ibrahims",
+    "Baptistes", "Coopers", "Dubois", "Eriksens", "Gallaghers", "Ibrahims", "Grovers", "Irvins",
+    "Squires",
 ];
 
 pub const PRESENTS: &[&str] = &[
@@ -38,7 +39,7 @@ pub const PRESENTS: &[&str] = &[
     "a Lego set", "a new phone", "handcuffs", "Rock 'Em Sock 'Em Robots", "a Bop It", "a drone",
     "a subscription to BetterHelp", "a Barbie", "a set of pots and pans", "a board game",
     "a whoopee cushion", "a lump of coal", "the newest vibe coded audio game", "a TV",
-    "a back massager",
+    "a back massager", "two pounds of beef jerky",
 ];
 
 /// What gets said after "You leave ...", for the presents that need a
@@ -51,6 +52,7 @@ pub const PRESENT_ASIDES: &[(&str, &str)] = &[
     ("a lump of coal", "Naughty, naughty."),
     ("the newest vibe coded audio game", "Awesome!"),
     ("a back massager", "Waterproof, ten speeds, whisper quiet. That's a lot of features for a back massager."),
+    ("two pounds of beef jerky", "Yummy."),
 ];
 
 pub fn present_aside(present: &str) -> Option<&'static str> {
@@ -70,7 +72,7 @@ pub const COOKIE_LINES: &[&str] = &[
     "Goat milk? Are they trying to kill you? Bottoms up.",
     "And this is what {family} do with expired milk. Disgusting.",
     "Oh, chocolate milk and a chocolate cookie? Bless this family.",
-    "Almond milk? Health nuts suck.",
+    "Almond milk? Why do they call it milk? We all know it's really just nut juice.",
     "Can't beat a good Oreo. Mmmmmm.",
     "Crumbl cookies? Heck yeah.",
     "Oatmeal chocolate chip raisin? Grandma made these, for sure.",
@@ -80,9 +82,9 @@ pub const COOKIE_LINES: &[&str] = &[
 /// What Santa texts when the night is over, by how it went.
 pub fn santa_reaction(delivered: u32, out_of_hearts: bool) -> &'static str {
     match (delivered, out_of_hearts) {
-        (0, _) => "Text from Santa. So, zero. Zero presents. That's, uh, that's fine. The reindeer needed the exercise.",
+        (0, _) => "Text from Santa. So, zero. Zero presents. After the confidence I had in you? Such a letdown.",
         (1..=3, true) => "Text from Santa. Rough night? Happens to the best of us. Ask me about 1987 sometime. Actually, don't.",
-        (1..=5, _) => "Text from Santa. Not bad for your first night! Mrs. Claus says you get partial cookie credit.",
+        (1..=5, _) => "Text from Santa. Not bad for your first night! Not me, but I'm the best!",
         (6..=11, _) => "Text from Santa. Look at you! The elves are making you a little name tag. They spelled it wrong, but it's the thought that counts.",
         (12..=19, _) => "Text from Santa. Wow. Okay. I might stay down here another week.",
         _ => "Text from Santa. Okay, you're hired. Like, permanently. I'm buying a boat.",

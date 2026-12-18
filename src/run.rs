@@ -4,7 +4,7 @@ use crate::words;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// A five-minute night, 11 PM to sunrise.
+    /// A five-minute night, 9 PM to sunrise.
     Eve,
     /// Until the hearts run out.
     Endless,
@@ -16,8 +16,8 @@ impl Mode {
     pub fn name(self) -> &'static str {
         match self {
             Mode::Eve => "Timed mode",
-            Mode::Endless => "Endless",
-            Mode::Practice => "Practice flight",
+            Mode::Endless => "Endless Mode",
+            Mode::Practice => "Practice Mode",
         }
     }
 }
@@ -25,9 +25,9 @@ impl Mode {
 pub const MAX_HEARTS: u32 = 3;
 /// The Christmas Eve night, in real seconds.
 pub const NIGHT_SECONDS: f64 = 300.0;
-/// The night runs from 11 PM to 6 AM.
-pub const NIGHT_HOURS: f64 = 7.0;
-pub const START_HOUR: f64 = 23.0;
+/// The night runs from 9 PM to 6 AM.
+pub const NIGHT_HOURS: f64 = 9.0;
+pub const START_HOUR: f64 = 21.0;
 
 pub const DELIVERY_POINTS: u32 = 100;
 pub const SOFT_LANDING_POINTS: u32 = 25;
@@ -178,7 +178,7 @@ impl Run {
 
     pub fn status(&self) -> String {
         if self.mode == Mode::Practice {
-            return format!("Practice flight. {} delivered.", self.delivered);
+            return format!("Practice Mode. {} delivered.", self.delivered);
         }
         let hearts = words::hearts(self.hearts);
         let mut s = format!(
@@ -282,7 +282,7 @@ mod tests {
     }
 
     #[test]
-    fn the_night_rings_six_hours_and_ends_at_sunrise() {
+    fn the_night_rings_eight_hours_and_ends_at_sunrise() {
         let mut r = Run::new(Mode::Eve);
         let mut rung = Vec::new();
         while !r.sunrise() {
@@ -290,7 +290,7 @@ mod tests {
                 rung.push(h);
             }
         }
-        assert_eq!(rung, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(rung, [22, 23, 0, 1, 2, 3, 4, 5]);
         assert!(Run::new(Mode::Endless).tick(1000.0).is_none());
     }
 }

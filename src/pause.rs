@@ -86,7 +86,7 @@ impl Menu for Pause {
     fn build_items(&mut self, _ctx: &mut Ctx<ChristmasGame>) -> Vec<MenuItem<Self, ChristmasGame>> {
         let mut items = vec![
             MenuItem::new("Resume", |_s: &mut Self, ctx: &mut Ctx<ChristmasGame>| ctx.pop())
-                .help("Back to the night. The reindeer are waiting."),
+                .help("Back to the night."),
             MenuItem::new("Help", |s: &mut Self, ctx: &mut Ctx<ChristmasGame>| {
                 let help = match s.help_section {
                     Some(section) => HelpReader::at_section(HELP, section),

@@ -367,7 +367,7 @@ fn raw(key: &str) -> Option<Vec<f32>> {
             }
             fit(out, 1.0)
         }
-        // Comet's lantern: a bright rising zap.
+        // Rudolph's nose: a bright rising zap.
         "sfx/flash" => mix(tone_d(0.25, 900.0, 3800.0, 0.3, 6.0), noise(0.2, 6000.0, 153, decay), 0.0),
         // A drone going down: rotors winding down, then a crunch.
         "sfx/drone_down" => mix(tone_d(0.9, 900.0, 180.0, 0.3, 2.0), noise(0.3, 2500.0, 157, decay), 0.85),
