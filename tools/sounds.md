@@ -22,7 +22,7 @@ limiter; see its entry). Music is documented separately in
   are the site's HQ previews (128 kbps MP3). The log is
   `sounds_raw/freesound/_licenses.tsv`.
 - **ElevenLabs sound generation.** Generated with the account behind the
-  Pick me Up key. Commercial use requires that account to be on a paid plan.
+  Pick me Up key, which is on a paid plan, so commercial use is allowed.
   The prompts are logged in `sounds_raw/elevenlabs/_prompts.jsonl`.
 
 ## Levels
