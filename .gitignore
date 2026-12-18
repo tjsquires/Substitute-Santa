@@ -1,0 +1,11 @@
+/target
+/dist
+# The sounds are licensed (Sonniss and others) and only ship sealed inside a
+# release's encrypted sounds.pak, never as loose files: they stay out of the repo.
+# Without them the game plays its built-in placeholder sounds.
+/sounds/
+/sounds_raw/
+# Local notes.
+/tools/game_text.txt
+.DS_Store
+*.log

@@ -1,0 +1,42 @@
+[package]
+name = "christmas"
+description = "Santa's on vacation: fly the sleigh, land on roofs, deliver the presents"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+build = "build.rs"
+
+[dependencies]
+# Cargo.lock pins the engine's commit; `cargo update -p hearken` moves it.
+hearken = { git = "https://github.com/orinks-games/hearken", branch = "main", features = ["update"] }
+serde = { version = "1", features = ["derive"] }
+# Why you got caught, in the session log.
+log = "0.4"
+# 3D sound: OpenAL Soft is loaded at run time (src/hrtf.rs, from Pick Me Up);
+# these decode the clips it plays.
+libloading = "0.8"
+hound = "3.5"
+lewton = "0.10"
+claxon = "0.4"
+
+# JAWS and the arrow keys: our own keyboard hook in front of JAWS's (src/keyhook.rs),
+# the same one Pick Me Up uses.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[package.metadata.hearken]
+# Shipped beside the program in a release.
+include = ["sounds"]
+# Pack the sounds: the Sonniss license forbids shipping them as loose files.
+pack = true
+# Released copies update themselves from this repo's GitHub releases,
+# signed with the game's own update key (made by the first release).
+update = true
