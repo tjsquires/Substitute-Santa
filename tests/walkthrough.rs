@@ -1,6 +1,6 @@
 use substitute_santa::play::{Play, Probe, Stage};
 use substitute_santa::{ChristmasGame, Mode, Title};
-use hearken::{Headless, InputEvent, Key};
+use hearken::{Call, Headless, InputEvent, Key};
 
 /// The title, past Santa's first-launch text.
 fn start() -> Headless<ChristmasGame> {
@@ -172,6 +172,18 @@ fn losing_the_last_heart_ends_the_night() {
     }
     assert_eq!(h.app.top_name(), "results", "{}", said(&h));
     assert!(said(&h).contains("Out of hearts"), "{}", said(&h));
+    // The branches whip by before the treetops get you.
+    let played: Vec<String> = h
+        .sounds
+        .calls()
+        .into_iter()
+        .filter_map(|c| match c {
+            Call::Play { key, .. } => Some(key.to_string()),
+            _ => None,
+        })
+        .collect();
+    let crash = played.iter().position(|k| k == "sfx/treetops").expect("never hit the trees");
+    assert!(played[..crash].iter().any(|k| k == "sfx/trees"), "no warning before the treetops");
 }
 
 #[test]
@@ -188,7 +200,7 @@ fn christmas_eve_ends_at_sunrise() {
 fn the_help_reads_a_line_at_a_time_and_jumps_sections() {
     let mut h = start();
     h.press(Key::Home);
-    for _ in 0..6 {
+    for _ in 0..7 {
         h.press(Key::Down);
     }
     h.clear();
@@ -244,7 +256,7 @@ fn santas_text_moves_with_the_arrows() {
     let mut h = start();
     // Santa's message, on the title menu.
     h.press(Key::Home);
-    for _ in 0..4 {
+    for _ in 0..5 {
         h.press(Key::Down);
     }
     h.clear();
@@ -335,4 +347,46 @@ fn practice_teaches_the_first_house_and_costs_nothing() {
     h.send(InputEvent::key_up(Key::Down));
     assert!(said(&h).contains("treetops"), "{}", said(&h));
     assert_eq!(h.app.top_name(), "play");
+}
+
+#[test]
+fn learn_game_sounds_plays_one_and_moving_on_stops_it() {
+    let mut h = start();
+    h.press(Key::Home);
+    for _ in 0..3 {
+        h.press(Key::Down);
+    }
+    assert!(said(&h).contains("Learn game sounds"), "{}", said(&h));
+    h.press(Key::Return);
+    h.press(Key::Return);
+    assert_eq!(h.app.top_name(), "learn sounds group");
+    h.clear();
+    h.press(Key::Return);
+    h.frame(1.0 / 30.0);
+    let plays = |h: &Headless<ChristmasGame>| {
+        h.sounds.calls().into_iter().filter(|c| matches!(c, Call::Play { key, .. } if key == "sfx/chimney")).count()
+    };
+    let stops = |h: &Headless<ChristmasGame>| h.sounds.calls().into_iter().filter(|c| matches!(c, Call::Stop { .. })).count();
+    assert_eq!(plays(&h), 1);
+    assert_eq!(stops(&h), 0);
+    h.press(Key::Down);
+    assert!(stops(&h) > 0, "the chimney kept going");
+    h.press(Key::Escape);
+    assert_eq!(h.app.top_name(), "learn sounds");
+    h.press(Key::Escape);
+    assert_eq!(h.app.top_name(), "title");
+}
+
+#[test]
+fn page_up_and_down_change_the_music_on_the_title() {
+    let mut h = start();
+    let music = |h: &Headless<ChristmasGame>| h.app.ctx.volume_percent(hearken::Bus::MUSIC);
+    let before = music(&h);
+    h.clear();
+    h.press(Key::PageDown);
+    assert_eq!(music(&h), before - 10);
+    assert_eq!(said(&h), format!("Music {} percent.", before - 10));
+    h.press(Key::PageUp);
+    assert_eq!(music(&h), before);
+    assert_eq!(h.app.top_name(), "title");
 }

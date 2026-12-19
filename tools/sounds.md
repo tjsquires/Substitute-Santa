@@ -37,6 +37,7 @@ Loudness is measured in LUFS. Beds and steady loops use integrated loudness:
 | Loops | tree, purr, star | -24 |
 | Beacon | chimney | -21 |
 | Hazards | plane, geese | -20 |
+| Hazards | drone | -17 |
 
 One-shots use their loudest 400 ms ("max momentary"):
 
@@ -90,6 +91,21 @@ Loop, positioned (mono), 6.00 s.
 - **Cut:** 48.5 to 55.0 s (the loudest stretch of the flock), with a 0.5 s crossfade.
 - **Description:** A big flock of wild geese honking overhead.
 
+### sfx/drone
+Loop, positioned (mono), 7.75 s.
+- **Source:** Sonniss 2018, Pole Position - Drone DJI Spreading Wings S900, `Drone_S900_t4_ext_startup_steady_rpms_shutdown_stationary_MKH8060.wav`.
+- **Cut:** 38.50 to 46.75 s (full revs, the steadiest stretch), with a 0.5 s crossfade.
+- **Description:** A big six-rotor camera drone, about the size of a delivery one. Strongest around 244 and 730 Hz.
+- **Level:** about -18 LUFS, hotter than the other hazards, and the game turns it down to 0.7, since TJ found it overwhelming any louder.
+
+### sfx/drone_down
+One-shot, positioned (mono), 1.87 s.
+- **Sources:**
+  - The same S900 recording shutting down, cut 47.20 to 48.80 s.
+  - Sonniss 2018, The Sound Pack Tree - Dropping Things, `5970 - Drop Cardboard Box On Thick Carpet 01.wav`, cut 0 to 0.62 s, laid at +1.25 s.
+  - Fokshtein `Snow Impact Stomp Hard.wav`, cut 2.78 to 3.25 s, laid at +1.27 s.
+- **Description:** The rotors wind down, then its box lands in the snow.
+
 ### sfx/gust
 One-shot, positioned (mono), 4.50 s.
 - **Source:** Sonniss 2016, Pole Position - Snow & Ice Textures, `snow_ambience_wind_strong_08_gusty.wav`.
@@ -128,6 +144,13 @@ One-shot, stereo, 1.10 s.
   - Snow Slide Medium, cut 2.70 to 3.35 s, laid at +0.45 s, -4 dB.
 - **Description:** Branches crunching, then snow falling off them.
 
+### sfx/trees
+One-shot, mono, 0.64 s.
+- **Source:** ElevenLabs sound generation, `low_pine.mp3`. Prompt: "Pine branches whipping quickly past and brushing against a wooden sleigh, one fast close swish with needles, no wind, no music". 1.2 s, prompt influence 0.6. TJ's pick of five.
+- **Cut:** 0.21 to 0.85 s, so it hits right away. Loud on purpose: it's the pull up now sound.
+- **Alternates:** `low_scrape`, `low_twigs`, `low_reindeer` and `low_bells` in `sounds_raw/elevenlabs/`, and `trees_leaves_twig.ogg` in `sounds_raw/alt/`.
+- **Description:** Pine branches whipping past. The warning before `sfx/treetops`: the game plays it, always the same, while you're low and still going down.
+
 ### sfx/land
 One-shot, stereo, 0.87 s.
 - **Sources:**
@@ -162,7 +185,7 @@ One-shot, stereo, 1.75 s.
 - **Description:** Two glockenspiel notes going up: you've reached the yard.
 
 ### UI keys (sfx/alt, alt_good, low, heart_lost, heart_gain, score)
-These keep the synth placeholders from `src/sound.rs`. They are pitch-coded signals: alt is a short neutral tick whose pitch the game bends with altitude, and the others sit at fixed pitch roles. A recording would blur that. They can move to a recorded set of glockenspiel notes later if you want, but only all together.
+These keep the synth placeholders from `src/sound.rs`. They are pitch-coded signals: alt is a short neutral tick whose pitch the game bends with altitude, and the others sit at fixed pitch roles. A recording would blur that. TJ tried a fuller synth ping and an ElevenLabs marimba for alt (`alt_marimba.ogg` in `sounds_raw/alt/`) and went back to this one, a bit louder. They can move to a recorded set of glockenspiel notes later if you want, but only all together.
 
 ### sfx/star
 Loop, positioned (mono), 2.50 s.

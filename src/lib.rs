@@ -4,6 +4,7 @@ mod helpdoc;
 pub mod hrtf;
 mod house;
 mod intro;
+mod learn_sounds;
 pub mod lesson;
 pub mod keyhook;
 mod pause;

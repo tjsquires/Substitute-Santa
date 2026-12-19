@@ -149,6 +149,7 @@ DOG_CHEW="$F/456376_Chewing_Dog_Eats_Crunchy_Crackers.mp3"
 COOKIE="$F/797763_cookie_crunch.mp3"
 CHIMES="$F/660493_Chimes_Sparkle.mp3"
 KID="$E/kid_sfx_c.mp3"
+PINE="$E/low_pine.mp3"
 
 WIND_LOOP="$S/sonniss2018/Soundrangers - Wind/wind_blustery_08_loop.wav"
 SNOW_WIND="$S/sonniss2016/Pole Position Production - The Snow & Ice Textures Library/snow_ambience_wind_strong_08_gusty.wav"
@@ -161,6 +162,7 @@ BOING="$S/sonniss/Coll Anderson - Slapstick Comedy/EFX INT Goofy Spring Bounces 
 FENCE_THUD="$S/sonniss2019/InspectorJ - Wooden Fence Destruction/WoodenFence_Thud_Multi_1.wav"
 SNOW_SLIDE="$S/sonniss2018/Alexander Fokshtein - Snow Steps/Snow Slide Medium .wav"
 SNOW_STOMP="$S/sonniss2018/Alexander Fokshtein - Snow Steps/Snow Impact Stomp Hard.wav"
+S900="$S/sonniss2018/Pole Position - Drone DJI Spreading Wings S900/Drone_S900_t4_ext_startup_steady_rpms_shutdown_stationary_MKH8060.wav"
 BRANCHES="$S/sonniss2019/BlueZone - Wood Sound Effects/Bluezone_BC0254_wood_crushing_branches_001_001.wav"
 ROOMTONE="$S/sonniss/Giorgio Riolo - SILENTSCAPES/SFXW001_indoor_roomtone_entrance hall.wav"
 DRAG="$S/sonniss2017/SoundBits - Drag & Slide/HeavyWood_Sliding_on_ForestFloor_01_04.wav"
@@ -269,6 +271,34 @@ if want sfx/treetops; then
   level "$(t tree_b0)" M -20 "$(t tree_b)"
   mix "$(t treetops)" "$(t tree_a)@0@0" "$(t tree_b)@0.45@-4"
   finish "$(t treetops)" M -15 sfx/treetops
+fi
+
+# A delivery drone: a big six-rotor DJI S900 at full revs. The steadiest
+# stretch, where its 244 and 730 Hz notes hold.
+if want sfx/drone; then
+  clip "$S900" 38.50 46.75 "$(t drone_raw)" 1
+  loop "$(t drone_raw)" 0.5 "$(t drone)"
+  finish "$(t drone)" I -17 sfx/drone
+fi
+
+# The same drone shutting down, then its box landing in the snow.
+if want sfx/drone_down; then
+  clip "$S900" 47.20 48.80 "$(t dd_a0)" 1 0.01 0.35
+  level "$(t dd_a0)" M -20 "$(t dd_a)"
+  clip "$BOX" 0.0 0.62 "$(t dd_b0)" 1 0.003 0.2
+  level "$(t dd_b0)" M -20 "$(t dd_b)"
+  clip "$SNOW_STOMP" 2.78 3.25 "$(t dd_c0)" 1 0.003 0.1
+  level "$(t dd_c0)" M -20 "$(t dd_c)"
+  mix "$(t drone_down)" "$(t dd_a)@0@0" "$(t dd_b)@1.25@-3" "$(t dd_c)@1.27@-5"
+  finish "$(t drone_down)" M -15 sfx/drone_down
+fi
+
+# Getting low over the trees: pine branches whipping past the runners. The
+# recording runs over full scale, so it comes down first.
+if want sfx/trees; then
+  clip "$PINE" 0.21 0.85 "$(t pine)" 1 0.005 0.06
+  mix "$(t trees)" "$(t pine)@0@-6"
+  finish "$(t trees)" M -23 sfx/trees
 fi
 
 # Landing on a snowy roof: a crunch, the runners sliding, the bells shaking.

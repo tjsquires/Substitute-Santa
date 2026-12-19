@@ -1,7 +1,7 @@
 [package]
 name = "substitute-santa"
 description = "Santa's on vacation: fly the sleigh, land on roofs, deliver the presents"
-version = "0.1.1"
+version = "0.1.3"
 edition = "2021"
 rust-version = "1.95"
 publish = false

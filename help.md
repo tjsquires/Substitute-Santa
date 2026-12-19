@@ -26,6 +26,10 @@ Endless keeps going until your hearts run out. Every house gets a little busier 
 
 New to the sleigh? Pick Practice Mode on the title menu. It's Santa's sleigh simulator. There's no clock or score, and nothing costs you a heart. Santa talks you through your first landing. After that, each house adds one new thing. First a dog, then footsteps on the stairs, then a cat and some cookies, then planes and geese, then a star, and last of all, a delivery drone.
 
+## Learn game sounds
+
+Not sure what you just heard? Learn game sounds on the title menu has pretty much all of them, in groups. Pick one and press Enter to play it, and press F1 to find out what it means and what to do about it.
+
 ## Hearts
 
 You start with three hearts.
@@ -48,7 +52,9 @@ Lost? If a flight drags on, the game tells you which house you're after, how far
 
 Directions come as a clock. 12 o'clock is straight ahead, 3 is to your right, 6 is behind you, and 9 is to your left.
 
-If you get really low over the town, or drop below the roof beside the house you're after, you'll hear a warning beep. Pull up! The treetops are right there.
+If you get really low over the town, you'll hear pine branches whipping at the runners. Climb! The treetops are right there, and you only hear the branches while you're still going down. You won't hear them when you're coming down on a roof the right way, so if you do, you're too low.
+
+Once you're in the yard, a low double beep means you've dropped below the roof. Come up before you get there.
 
 ## Landing
 
@@ -132,7 +138,7 @@ Then there's your streak. Every house you finish without losing a heart makes th
 
 ## Music
 
-Page Up and Page Down turn the music up or down while you play. It's also in Settings, along with the other volumes.
+Page Up and Page Down turn the music up or down, on the title menu or while you play. It's also in Settings, along with the other volumes.
 
 ## Pausing and quitting
 

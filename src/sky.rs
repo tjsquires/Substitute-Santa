@@ -24,7 +24,7 @@ pub const CEILING: f64 = 120.0;
 pub const TREETOPS: f64 = 3.0;
 /// Seconds between one plane or flock showing up and the next.
 const TRAFFIC_SPACING: f64 = 1.5;
-/// Below this, away from the house, a warning sounds.
+/// Below this, out over the town, you hear the branches.
 pub const LOW_WARNING: f64 = 12.0;
 /// How far from the chimney counts as over the roof.
 pub const ROOF_RADIUS: f64 = 8.0;
@@ -486,6 +486,15 @@ impl Sky {
 
     pub fn above_roof(&self) -> f64 {
         self.sleigh.z - self.house.roof
+    }
+
+    /// Low enough over the town to hit the treetops if you keep going down.
+    /// Never in the yard, and on the way in to a house only below its roof,
+    /// so coming down to land never counts.
+    pub fn near_trees(&self) -> bool {
+        let d = self.distance_to_house();
+        let top = if d < APPROACH { self.house.roof.min(LOW_WARNING) } else { LOW_WARNING };
+        d > YARD && self.sleigh.z < top
     }
 
     pub fn step(&mut self, fly: Fly, dt: f64, difficulty: f64, rng: &mut Rng) -> Vec<SkyEvent> {
@@ -1375,5 +1384,40 @@ mod geese_tuning {
                 );
             }
         }
+    }
+
+    /// Every roof, every height you'd come in to land at, and the whole way
+    /// in: no branches. Below the roof out there, branches.
+    #[test]
+    fn landing_never_sets_off_the_trees() {
+        let mut rng = Rng::new(3);
+        let mut sky = Sky::new(&mut rng);
+        for roof in [6.0, 7.0, 8.0, 9.0, 10.0] {
+            sky.house.roof = roof;
+            for d in 0..110 {
+                sky.sleigh.x = sky.house.x + d as f64;
+                sky.sleigh.y = sky.house.y;
+                for above in [0.0, 1.0, 2.0, LAND_WINDOW, 10.0] {
+                    sky.sleigh.z = roof + above;
+                    assert!(!sky.near_trees(), "roof {roof}, {d} m out, {above} up");
+                }
+                sky.sleigh.z = TREETOPS + 1.0;
+                assert_eq!(sky.near_trees(), d as f64 > YARD, "{d} m out");
+            }
+        }
+    }
+
+    /// Out over the town, straight down at full speed, there's time to climb.
+    #[test]
+    fn the_trees_warn_you_in_time() {
+        let mut rng = Rng::new(3);
+        let mut sky = Sky::new(&mut rng);
+        sky.sleigh.x = sky.house.x + 300.0;
+        sky.sleigh.y = sky.house.y;
+        sky.sleigh.z = LOW_WARNING;
+        assert!(!sky.near_trees());
+        sky.sleigh.z = LOW_WARNING - 0.1;
+        assert!(sky.near_trees());
+        const { assert!((LOW_WARNING - TREETOPS) / CLIMB_RATE >= 0.9) };
     }
 }

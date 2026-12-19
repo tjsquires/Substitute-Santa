@@ -13,7 +13,7 @@ public-domain carols, and the arrangers are band members (or none is listed).
 No attribution is required. Credit to "United States Air Force Band" is
 courteous but optional.
 
-Levels: title and results at -23 LUFS integrated, flight beds at -28 LUFS. Each
+Levels: every track at -28 LUFS integrated, so the menus and the flight match. Each
 is a single linear gain, with no compression or limiting. Ogg Vorbis q5 via sox.
 
 | File | Length | Loop? |
@@ -34,7 +34,7 @@ is a single linear gain, with no compression or limiting. Ogg Vorbis q5 via sox.
   `{{PD-old-auto-expired|deathyear=1893}}`; Mixing/Mastering, Performance and
   Recording `{{PD-USGov-Military-Air Force}}`; source = the Air Force public-domain page.
 - Cut: 0–119.0 s (the recording's own fade-out ends at about 118.5 s), 20 ms fade-in, 1.5 s
-  fade at the very end. Gain -10.7 dB.
+  fade at the very end. Gain -15.7 dB.
 - Instrumental check: speech-to-text on the first 120 s found no words, only "[guitar playing]".
 
 ## music/results.ogg: Silent Night (gentle)
@@ -48,7 +48,7 @@ is a single linear gain, with no compression or limiting. Ogg Vorbis q5 via sox.
   Performance and Recording `{{PD-USGov-Military-Air Force}}`; source = the Air Force
   public-domain page. No arranger is listed.
 - Cut: 0.9–48.2 s. 0.3 s fade-in, 2.2 s fade-out over the phrase's own decay (the band
-  re-enters loud at 48.3 s). Gain -1.9 dB.
+  re-enters loud at 48.3 s). Gain -6.9 dB.
 - Instrumental check: speech-to-text found no words ("[instrumental music]").
 
 ## music/flight.ogg: Away in a Manger (quiet loop)

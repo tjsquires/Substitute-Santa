@@ -133,6 +133,9 @@ pub struct Play {
     star_ping_in: f64,
     star_on_course: bool,
     low_in: f64,
+    trees_in: f64,
+    /// Your height last frame, to tell when you're going down.
+    last_z: f64,
     /// Climb and dive wait for you to let go after takeoff: the Down you
     /// were holding to walk back to the fireplace isn't a dive.
     climb_latch: bool,
@@ -218,6 +221,8 @@ impl Play {
             star_ping_in: 0.0,
             star_on_course: false,
             low_in: 0.0,
+            trees_in: 0.0,
+            last_z: 0.0,
             climb_latch: false,
             yards_told: 0,
             started: false,
@@ -539,7 +544,7 @@ impl Play {
                 let p = self.at(Vec3::new(x as f32, y as f32, z as f32));
                 if fresh {
                     self.flight.drone = ctx.audio.start_loop("sfx/drone", Some(p), Bus::EFFECTS);
-                    ctx.audio.set_volume(self.flight.drone, 1.4);
+                    ctx.audio.set_volume(self.flight.drone, DRONE_VOLUME);
                 }
                 ctx.audio.set_position(self.flight.drone, Some(p));
                 let b = s.bearing_to(x, y).abs();
@@ -630,9 +635,17 @@ impl Play {
                 }
             }
         }
-        // Too low over the town, or in the yard down below the roof beside it.
-        let beside_roof = d > self.sky.roof_radius && s.z < self.sky.house.roof - 0.5;
-        if s.z < sky::LOW_WARNING && d > sky::YARD || d <= sky::YARD && beside_roof {
+        // Low over the trees and still going down: the branches, always the
+        // same. Level off or climb and they stop.
+        let sinking = self.last_z - s.z > 0.5 * dt;
+        self.last_z = s.z;
+        self.trees_in = (self.trees_in - dt).max(0.0);
+        if sinking && self.trees_in <= 0.0 && self.sky.near_trees() {
+            self.trees_in = TREES_GAP;
+            ctx.audio.play("sfx/trees", Bus::EFFECTS);
+        }
+        // In the yard, down below the roof beside it.
+        if d <= sky::YARD && d > self.sky.roof_radius && s.z < self.sky.house.roof - 0.5 {
             self.low_in -= dt;
             if self.low_in <= 0.0 {
                 self.low_in = 0.6;
@@ -1057,8 +1070,8 @@ impl Play {
                 // A low, cross mrrp right where it is: move!
                 if let Some(c) = room.cat_pos() {
                     let s = ctx.audio.play_at("sfx/mrrp", self.at(Self::room_pos(c)), Bus::EFFECTS);
-                    ctx.audio.set_pitch(s, 0.7);
-                    ctx.audio.set_volume(s, 2.0);
+                    ctx.audio.set_pitch(s, POUNCE_PITCH);
+                    ctx.audio.set_volume(s, POUNCE_VOLUME);
                 }
             }
             HouseEvent::CatGaveUp => {
@@ -1729,6 +1742,16 @@ impl Play {
         ctx.push(crate::lesson::Lesson::new(std::mem::take(&mut self.lessons)));
     }
 }
+
+/// The cat's trill when it's about to pounce: low and cross.
+pub(crate) const POUNCE_PITCH: f32 = 0.7;
+pub(crate) const POUNCE_VOLUME: f32 = 2.0;
+
+/// Easy to find, without sitting on top of everything else.
+pub(crate) const DRONE_VOLUME: f32 = 0.7;
+
+/// Seconds between one whip of the branches and the next, while you sink.
+pub(crate) const TREES_GAP: f64 = 0.8;
 
 /// How hard the panning leans toward the sides, in degrees at 45: a sound
 /// 10 degrees off ends up about 18 off. Smooth at dead ahead, so standing

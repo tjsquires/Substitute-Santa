@@ -1,6 +1,6 @@
-use hearken::menu::{Menu, MenuCore, MenuItem};
+use hearken::menu::{menu_input, Menu, MenuCore, MenuItem};
 use hearken::screens::SettingsScreen;
-use hearken::{platform, Ctx, UiSound};
+use hearken::{platform, Ctx, InputEvent, UiSound};
 
 use crate::{ChristmasGame, Intro, Mode, Play, HELP, NAME};
 
@@ -86,6 +86,10 @@ impl Menu for Title {
                 ctx.push(Play::new(Mode::Practice))
             })
             .help("Santa's fancy sleigh simulator. No clock, no hearts to lose, and he talks you through the whole thing."),
+            MenuItem::new("Learn game sounds", |_s: &mut Self, ctx: &mut Ctx<ChristmasGame>| {
+                ctx.push(crate::learn_sounds::LearnSounds::new())
+            })
+            .help("Play the game's sounds and find out what they mean. It's a good way to meet the geese while they can't get to you."),
             MenuItem::new("Best scores", |_s: &mut Self, ctx: &mut Ctx<ChristmasGame>| {
                 let g = &ctx.settings.game;
                 let line = format!(
@@ -115,6 +119,13 @@ impl Menu for Title {
             );
         }
         items
+    }
+
+    /// Page Up and Page Down are the music here too, not ten rows at a time.
+    fn handle_input(&mut self, ctx: &mut Ctx<ChristmasGame>, event: &InputEvent) {
+        if !crate::music_keys(ctx, event) {
+            menu_input(self, ctx, event);
+        }
     }
 
     /// The title tune, started whenever the title is on top.

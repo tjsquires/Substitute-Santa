@@ -10,9 +10,9 @@ use std::f32::consts::{PI, TAU};
 
 /// Every sound key the game plays, so a test can check each is made.
 #[cfg(test)]
-const SOUNDS: &[&str] = &[
+pub(crate) const SOUNDS: &[&str] = &[
     "sfx/bells", "amb/wind", "sfx/chimney", "sfx/plane", "sfx/geese", "sfx/alt", "sfx/alt_good",
-    "sfx/low", "sfx/gust", "sfx/hit", "sfx/bounce", "sfx/crash", "sfx/treetops", "sfx/land",
+    "sfx/low", "sfx/gust", "sfx/hit", "sfx/bounce", "sfx/crash", "sfx/treetops", "sfx/trees", "sfx/land",
     "sfx/takeoff", "sfx/heart_lost", "sfx/heart_gain", "sfx/church", "sfx/whoosh", "sfx/text",
     "sfx/yard", "amb/room", "sfx/down", "sfx/up", "sfx/fire", "sfx/tree", "sfx/plate", "sfx/purr",
     "sfx/yowl", "sfx/growl", "sfx/bark", "sfx/treat", "sfx/stairs", "sfx/kid", "sfx/present",
@@ -216,8 +216,8 @@ fn raw(key: &str) -> Option<Vec<f32>> {
             }
             fit(out, 1.2)
         }
-        "sfx/alt" => tone(0.07, 880.0, 880.0, 0.4),
-        "sfx/alt_good" => mix(tone(0.12, 1320.0, 1320.0, 0.35), tone(0.12, 1760.0, 1760.0, 0.25), 0.06),
+        "sfx/alt" => tone(0.07, 880.0, 880.0, 0.6),
+        "sfx/alt_good" => mix(tone(0.12, 1320.0, 1320.0, 0.52), tone(0.12, 1760.0, 1760.0, 0.38), 0.06),
         "sfx/low" => mix(tone(0.08, 300.0, 300.0, 0.5), tone(0.08, 300.0, 300.0, 0.5), 0.12),
         "sfx/gust" => noise(1.4, 900.0, 41, swell),
         "sfx/hit" => mix(noise(0.6, 3000.0, 43, burst), tone(0.5, 200.0, 60.0, 0.7), 0.0),
@@ -230,6 +230,8 @@ fn raw(key: &str) -> Option<Vec<f32>> {
             }
             out
         }
+        // Branch tips brushing the runners, with a twig snapping.
+        "sfx/trees" => mix(noise(0.4, 7000.0, 157, swell), noise(0.04, 3500.0, 163, decay), 0.12),
         "sfx/land" => mix(noise(0.3, 900.0, 61, burst), jingle(63, 0.35), 0.05),
         "sfx/takeoff" => {
             let mut out = noise(1.0, 1200.0, 67, swell);

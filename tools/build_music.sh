@@ -35,7 +35,7 @@ finish() {
 ffmpeg -v error -y -i "$RAW/usaf_jingle_bells_starlifter.mp3" \
   -af "atrim=0:119.0,asetpts=N/SR/TB,afade=t=in:d=0.02,afade=t=out:st=117.5:d=1.5" \
   -ar 44100 -c:a pcm_f32le "$TMP/title.wav"
-finish "$TMP/title.wav" -23 "$OUT/title.ogg"
+finish "$TMP/title.wav" -28 "$OUT/title.ogg"
 
 # Results: "Silent Nights", USAF Band of the Rockies concert band.
 # The soft opening statement only, 0.9-48.2 s, ending on the breath before the
@@ -43,7 +43,7 @@ finish "$TMP/title.wav" -23 "$OUT/title.ogg"
 ffmpeg -v error -y -i "$RAW/usaf_silent_nights_rockies.mp3" \
   -af "atrim=0.9:48.2,asetpts=N/SR/TB,afade=t=in:d=0.3,afade=t=out:st=45.1:d=2.2" \
   -ar 44100 -c:a pcm_f32le "$TMP/results.wav"
-finish "$TMP/results.wav" -23 "$OUT/results.ogg"
+finish "$TMP/results.wav" -28 "$OUT/results.ogg"
 
 # Flight: Away in a Manger, Starlifter and Roots in Blue (USAF Band of
 # Mid-America), acoustic instrumental. Loop: one 41.49 s cycle of the tune,

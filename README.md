@@ -53,7 +53,7 @@ Most of the sounds come from the [Sonniss GDC Game Audio Bundles](https://sonnis
 
 The rest are from [Freesound](https://freesound.org), all released as CC0, by [Anthousai](https://freesound.org/people/Anthousai/), [bassimat](https://freesound.org/people/bassimat/), [blukotek](https://freesound.org/people/blukotek/), [Bon_Vivant_Pictures](https://freesound.org/people/Bon_Vivant_Pictures/), [HenKonen](https://freesound.org/people/HenKonen/), [hollandm](https://freesound.org/people/hollandm/), [locontrario23](https://freesound.org/people/locontrario23/), [lukabea](https://freesound.org/people/lukabea/), [MBPL](https://freesound.org/people/MBPL/), [megrez7274](https://freesound.org/people/megrez7274/), [metaxis](https://freesound.org/people/metaxis/), [ondrosik](https://freesound.org/people/ondrosik/), [opriema](https://freesound.org/people/opriema/), [se2001](https://freesound.org/people/se2001/), [Selector](https://freesound.org/people/Selector/) and [steffcaffrey](https://freesound.org/people/steffcaffrey/).
 
-The sleepy kid at the top of the stairs was made with [ElevenLabs](https://elevenlabs.io). The beeps and tones, and the drones for now, are made by the game itself.
+The sleepy kid at the top of the stairs and the pine branches were made with [ElevenLabs](https://elevenlabs.io). The beeps and tones are made by the game itself.
 
 [tools/sounds.md](tools/sounds.md) and [tools/music.md](tools/music.md) have where every single sound came from, if you're into that sort of thing.
 

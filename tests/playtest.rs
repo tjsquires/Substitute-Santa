@@ -204,7 +204,7 @@ impl Ears {
                         "sfx/bounce" => heard.push(Heard::Bounce),
                         "sfx/crash" => heard.push(Heard::Crash),
                         "sfx/treetops" => heard.push(Heard::Treetops),
-                        "sfx/low" => heard.push(Heard::Low),
+                        "sfx/low" | "sfx/trees" => heard.push(Heard::Low),
                         "sfx/land" => heard.push(Heard::Land),
                         _ => {}
                     }
