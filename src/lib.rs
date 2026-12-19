@@ -182,15 +182,81 @@ impl Action for Act {
     }
 }
 
-/// A control as a prompt names it, with PlayStation names on a PlayStation
-/// pad: Hearken says "the A button" for every pad, but a DualSense has a
-/// cross there, and players call it X.
-pub fn control_name(ctx: &hearken::Ctx<ChristmasGame>, action: Act) -> String {
-    let name = ctx.control_name(action);
-    if ctx.controller.device() != hearken::InputDevice::Controller || !playstation(ctx.controller.name()) {
-        return name;
+thread_local! {
+    /// Whether the last real game input came from the controller.
+    static ON_PAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Remembers which of the two you're playing on, from a screen's input.
+/// Hearken flips to the keyboard on any key at all, and people hush their
+/// screen reader with Control or Shift with a controller in their hands, so
+/// only a key that does something in the game counts here.
+pub fn note_input(ctx: &hearken::Ctx<ChristmasGame>, event: &hearken::InputEvent) {
+    use hearken::InputEvent as E;
+    match event {
+        E::ControllerButtonDown { .. } => ON_PAD.set(true),
+        E::KeyDown { key, .. } => {
+            let hush = matches!(key, Key::LShift | Key::RShift | Key::LCtrl | Key::RCtrl | Key::LAlt | Key::RAlt);
+            let menu = matches!(
+                key,
+                Key::Up | Key::Down | Key::Left | Key::Right | Key::Return | Key::Space | Key::Escape | Key::Home | Key::End
+            );
+            if !hush && (menu || ctx.action_for(event).is_some()) {
+                ON_PAD.set(false);
+            }
+        }
+        _ => {}
     }
-    playstation_names(&name)
+}
+
+/// Whether hints should talk about the controller.
+pub fn on_pad(ctx: &hearken::Ctx<ChristmasGame>) -> bool {
+    ctx.controller.active() && ON_PAD.get()
+}
+
+/// A pad control's name on the pad you're holding: Hearken says "the A
+/// button" for every pad, but a DualSense has a cross there, and players
+/// call it X.
+fn pad_name(ctx: &hearken::Ctx<ChristmasGame>, name: &str) -> String {
+    if playstation(ctx.controller.name()) { playstation_names(name) } else { name.to_string() }
+}
+
+/// A control as a hint names it.
+pub fn control_name(ctx: &hearken::Ctx<ChristmasGame>, action: Act) -> String {
+    if ctx.uses_touch() {
+        ctx.control_name(action)
+    } else if on_pad(ctx) && !ctx.bindings.pad_chords(action).is_empty() {
+        pad_name(ctx, &ctx.bindings.pad_spoken(action))
+    } else {
+        ctx.bindings.spoken(action)
+    }
+}
+
+/// The keys that work menus and readers, as a hint names them.
+#[derive(Clone, Copy)]
+pub enum Nav {
+    Up,
+    Down,
+    Left,
+    Right,
+    Choose,
+    Back,
+    Pause,
+    Help,
+}
+
+pub fn nav_name(ctx: &hearken::Ctx<ChristmasGame>, nav: Nav) -> String {
+    let (key, pad) = match nav {
+        Nav::Up => ("up arrow", "D-pad up"),
+        Nav::Down => ("down arrow", "D-pad down"),
+        Nav::Left => ("left arrow", "D-pad left"),
+        Nav::Right => ("right arrow", "D-pad right"),
+        Nav::Choose => ("Enter", "the A button"),
+        Nav::Back => ("Escape", "the B button"),
+        Nav::Pause => ("Escape", "the Start button"),
+        Nav::Help => ("F1", "the Back button"),
+    };
+    if on_pad(ctx) { pad_name(ctx, pad) } else { key.to_string() }
 }
 
 fn playstation(pad: &str) -> bool {
@@ -224,8 +290,10 @@ pub fn playstation_names(name: &str) -> String {
 }
 
 /// Page Up and Page Down: the music up or down a notch, saved at once.
-/// True when the event was one of them.
+/// True when the event was one of them. Every screen asks this first, so it
+/// also keeps track of what you're playing on.
 pub fn music_keys(ctx: &mut hearken::Ctx<ChristmasGame>, event: &hearken::InputEvent) -> bool {
+    note_input(ctx, event);
     let step: i32 = match ctx.action_for(event) {
         Some(Act::MusicUp) => 10,
         Some(Act::MusicDown) => -10,

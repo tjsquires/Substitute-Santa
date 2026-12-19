@@ -5,7 +5,8 @@
 
 use hearken::{Ctx, InputEvent, Key, State};
 
-use crate::ChristmasGame;
+use crate::words::cap;
+use crate::{nav_name, ChristmasGame, Nav};
 
 pub struct Section {
     pub title: String,
@@ -102,6 +103,21 @@ impl HelpReader {
     }
 }
 
+impl HelpReader {
+    /// How to get around in here, on what you're holding.
+    fn keys(ctx: &Ctx<ChristmasGame>) -> String {
+        let n = |nav| nav_name(ctx, nav);
+        format!(
+            "{} reads the next line, and {} goes back one. {} and {} jump between sections. {} gets you out.",
+            cap(&n(Nav::Down)),
+            n(Nav::Up),
+            cap(&n(Nav::Right)),
+            n(Nav::Left),
+            cap(&n(Nav::Back))
+        )
+    }
+}
+
 impl State<ChristmasGame> for HelpReader {
     fn name(&self) -> &'static str {
         "help"
@@ -115,8 +131,8 @@ impl State<ChristmasGame> for HelpReader {
         self.line = 0;
         let s = &self.sections[self.section];
         let line = format!(
-            "Help. Down arrow reads the next line, and up arrow goes back one. Right and left arrows jump between sections. Escape gets you out. {}. {}",
-            s.title, s.lines[0]
+            "Help. {} {}. {}",
+            Self::keys(ctx), s.title, s.lines[0]
         );
         ctx.say(line);
     }
@@ -129,6 +145,7 @@ impl State<ChristmasGame> for HelpReader {
     }
 
     fn handle_input(&mut self, ctx: &mut Ctx<ChristmasGame>, event: &InputEvent) {
+        crate::note_input(ctx, event);
         let Some(key) = event.pressed() else { return };
         if key == Key::Escape {
             ctx.pop();
@@ -149,7 +166,10 @@ impl State<ChristmasGame> for HelpReader {
                     self.section += 1;
                     self.open_section(ctx);
                 } else {
-                    ctx.say("That's the end of the help. You made it! Home goes back to the top, and Escape gets you out.");
+                    let out = nav_name(ctx, Nav::Back);
+                    let top = if crate::on_pad(ctx) { "" } else { "Home goes back to the top, and " };
+                    let line = format!("That's the end of the help. You made it! {}", cap(&format!("{top}{out} gets you out.")));
+                    ctx.say(line);
                 }
             }
             Key::Up => {
@@ -160,7 +180,8 @@ impl State<ChristmasGame> for HelpReader {
                 } else if self.section > 0 {
                     self.back_into_previous(ctx);
                 } else {
-                    ctx.say("That's the top of the help. Down arrow reads on.");
+                    let line = format!("That's the top of the help. {} reads on.", cap(&nav_name(ctx, Nav::Down)));
+                    ctx.say(line);
                 }
             }
             Key::Right | Key::Return => {
@@ -168,7 +189,8 @@ impl State<ChristmasGame> for HelpReader {
                     self.section += 1;
                     self.open_section(ctx);
                 } else {
-                    ctx.say("That's the last section. Escape gets you out.");
+                    let line = format!("That's the last section. {} gets you out.", cap(&nav_name(ctx, Nav::Back)));
+                    ctx.say(line);
                 }
             }
             Key::Left => {
@@ -192,8 +214,8 @@ impl State<ChristmasGame> for HelpReader {
         vec![self.sections[self.section].title.clone(), self.current().to_string()]
     }
 
-    fn help(&self, _ctx: &Ctx<ChristmasGame>) -> String {
-        "Down arrow reads the next line, and up arrow goes back one. Right and left arrows jump between sections, and Home goes back to the top. Escape gets you out.".into()
+    fn help(&self, ctx: &Ctx<ChristmasGame>) -> String {
+        Self::keys(ctx)
     }
 }
 

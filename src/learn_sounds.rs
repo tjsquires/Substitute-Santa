@@ -7,7 +7,7 @@ use hearken::audio::{Bus, Sound, Start};
 use hearken::menu::{menu_enter, menu_input, Menu, MenuCore, MenuItem};
 use hearken::{Ctx, InputEvent};
 
-use crate::ChristmasGame;
+use crate::{nav_name, words, Act, ChristmasGame, Nav};
 
 /// The title tune under a group's sounds: down here so it isn't on top of them.
 const MUSIC_UNDER: f32 = 0.25;
@@ -43,7 +43,8 @@ impl Cue {
 
 struct Entry {
     name: &'static str,
-    /// What it tells you, and what to do about it (F1).
+    /// What it tells you, and what to do about it (F1). `{act}` and
+    /// `{brake}` become the names of those controls.
     meaning: &'static str,
     cues: fn() -> Vec<Cue>,
 }
@@ -96,11 +97,6 @@ const GROUPS: &[Group] = &[
                 cues: || looped("sfx/chimney"),
             },
             Entry {
-                name: "Tick",
-                meaning: "Whatever you were turning toward is dead ahead. You get it for the chimney, for a star, and for a drone.",
-                cues: || once("sfx/ahead"),
-            },
-            Entry {
                 name: "Height pings",
                 meaning: "How high you are over the roof. Higher ping, higher sleigh. Come down until they turn into the chime, and that's the height you land at. If you're facing a star, they're about the star.",
                 cues: pings,
@@ -132,7 +128,7 @@ const GROUPS: &[Group] = &[
             },
             Entry {
                 name: "Hard landing",
-                meaning: "Kind of a clunk. You're down, but there's no bonus. Hold the brake on the way in next time.",
+                meaning: "Kind of a clunk. You're down, but there's no bonus. Hold {brake} the whole way in next time, and don't let go till you're down.",
                 cues: || once("sfx/thud"),
             },
             Entry {
@@ -167,7 +163,7 @@ const GROUPS: &[Group] = &[
             },
             Entry {
                 name: "Delivery drone",
-                meaning: "A drone going around the roof, right at the height you land at. Turn toward the whine, and when you hear the tick, press Space, or A on a controller.",
+                meaning: "A drone going around the roof, right at the height you land at. Turn toward the whine, and when it's right in front of you, press {act}.",
                 cues: || vec![Cue::new("sfx/drone").volume(crate::play::DRONE_VOLUME).hold(4.0)],
             },
             Entry {
@@ -282,7 +278,7 @@ const GROUPS: &[Group] = &[
             },
             Entry {
                 name: "Dog growling",
-                meaning: "Toss it a treat, quick. That's Space, or A on a controller.",
+                meaning: "Toss it a treat, quick. That's {act}.",
                 cues: || once("sfx/growl"),
             },
             Entry {
@@ -420,12 +416,17 @@ impl Menu for LearnSounds {
         }
     }
 
-    fn build_items(&mut self, _ctx: &mut Ctx<ChristmasGame>) -> Vec<MenuItem<Self, ChristmasGame>> {
+    fn build_items(&mut self, ctx: &mut Ctx<ChristmasGame>) -> Vec<MenuItem<Self, ChristmasGame>> {
         let mut items: Vec<_> = GROUPS
             .iter()
             .map(|g| {
                 MenuItem::new(g.name, move |_s: &mut Self, ctx: &mut Ctx<ChristmasGame>| ctx.push(LearnGroup::new(g)))
-                    .help(format!("{} sounds in here.", g.entries.len()))
+                    .help(format!(
+                        "{} sounds in here. {} plays one, and {} tells you what it means.",
+                        g.entries.len(),
+                        words::cap(&nav_name(ctx, Nav::Choose)),
+                        nav_name(ctx, Nav::Help)
+                    ))
             })
             .collect();
         items.push(
@@ -444,9 +445,7 @@ struct LearnGroup {
 
 impl LearnGroup {
     fn new(group: &'static Group) -> Self {
-        let menu = MenuCore::new(group.name)
-            .with_intro_help("Enter plays a sound, and F1 tells you what it means. Moving to another one stops it.");
-        LearnGroup { menu, group, demo: Demo::default() }
+        LearnGroup { menu: MenuCore::new(group.name), group, demo: Demo::default() }
     }
 
     fn music(ctx: &mut Ctx<ChristmasGame>, level: f32) {
@@ -482,14 +481,18 @@ impl Menu for LearnGroup {
         }
     }
 
-    fn build_items(&mut self, _ctx: &mut Ctx<ChristmasGame>) -> Vec<MenuItem<Self, ChristmasGame>> {
+    fn build_items(&mut self, ctx: &mut Ctx<ChristmasGame>) -> Vec<MenuItem<Self, ChristmasGame>> {
         let mut items: Vec<_> = self
             .group
             .entries
             .iter()
             .map(|e| {
                 MenuItem::new(e.name, move |s: &mut Self, ctx: &mut Ctx<ChristmasGame>| s.demo.start(ctx, e))
-                    .help(e.meaning)
+                    .help(
+                        e.meaning
+                            .replace("{act}", &crate::control_name(ctx, Act::Action))
+                            .replace("{brake}", &crate::control_name(ctx, Act::Brake)),
+                    )
                     // The sound is the answer, so no click on top of it.
                     .select_sound(None)
             })

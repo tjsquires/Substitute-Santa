@@ -16,7 +16,7 @@ pub(crate) const SOUNDS: &[&str] = &[
     "sfx/takeoff", "sfx/heart_lost", "sfx/heart_gain", "sfx/church", "sfx/whoosh", "sfx/text",
     "sfx/yard", "amb/room", "sfx/down", "sfx/up", "sfx/fire", "sfx/tree", "sfx/plate", "sfx/purr",
     "sfx/yowl", "sfx/growl", "sfx/bark", "sfx/treat", "sfx/stairs", "sfx/kid", "sfx/present",
-    "sfx/munch", "sfx/step", "sfx/wall", "sfx/score", "sfx/wrap", "sfx/ahead", "sfx/mrrp",
+    "sfx/munch", "sfx/step", "sfx/wall", "sfx/score", "sfx/wrap", "sfx/mrrp",
     "sfx/star", "sfx/star_get", "sfx/star_appear", "sfx/hiss", "sfx/at_tree",
     "sfx/soft_land", "sfx/thud", "sfx/drone", "sfx/flash", "sfx/drone_down",
 ];
@@ -352,8 +352,6 @@ fn raw(key: &str) -> Option<Vec<f32>> {
             out
         }
         "sfx/step" => noise(0.08, 700.0, 113, decay),
-        // A soft wooden tick: the chimney's dead ahead.
-        "sfx/ahead" => tone_d(0.06, 1500.0, 1300.0, 0.35, 60.0),
         // A cat hiss: breathy noise that swells and cuts off.
         "sfx/hiss" => noise(0.45, 7000.0, 131, swell),
         // Arrivals in the house. Tree: two little jingle bells, up.

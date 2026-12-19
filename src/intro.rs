@@ -2,7 +2,7 @@
 
 use hearken::{Ctx, InputEvent, Key, State};
 
-use crate::{words, Act, ChristmasGame, Mode, Play};
+use crate::{nav_name, words, Act, ChristmasGame, Mode, Nav, Play};
 
 pub struct Intro {
     line: usize,
@@ -18,9 +18,20 @@ impl Intro {
     fn say_line(&self, ctx: &mut Ctx<ChristmasGame>) {
         let mut s = words::INTRO[self.line].to_string();
         if self.line == 0 {
-            s.push_str(" Down arrow or Enter reads the next line, and up arrow goes back one. Escape skips the whole thing.");
+            s.push_str(&format!(" {} the whole thing.", Self::keys(ctx)));
         }
         ctx.say(s);
+    }
+
+    /// "Down arrow or Enter reads the next line, ... Escape skips"
+    fn keys(ctx: &Ctx<ChristmasGame>) -> String {
+        format!(
+            "{} or {} reads the next line, and {} goes back one. {} skips",
+            words::cap(&nav_name(ctx, Nav::Down)),
+            nav_name(ctx, Nav::Choose),
+            nav_name(ctx, Nav::Up),
+            words::cap(&nav_name(ctx, Nav::Back))
+        )
     }
 
     fn finish(&mut self, ctx: &mut Ctx<ChristmasGame>) {
@@ -75,7 +86,7 @@ impl State<ChristmasGame> for Intro {
         vec![words::INTRO[self.line.min(words::INTRO.len() - 1)].to_string()]
     }
 
-    fn help(&self, _ctx: &Ctx<ChristmasGame>) -> String {
-        "Santa's text. Down arrow or Enter reads the next line, and up arrow goes back one. Escape skips the rest.".into()
+    fn help(&self, ctx: &Ctx<ChristmasGame>) -> String {
+        format!("Santa's text. {} the rest.", Self::keys(ctx))
     }
 }

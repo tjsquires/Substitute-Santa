@@ -3,7 +3,8 @@
 
 use hearken::{Bus, Ctx, InputEvent, Key, State};
 
-use crate::{Act, ChristmasGame};
+use crate::words::cap;
+use crate::{nav_name, Act, ChristmasGame, Nav};
 
 /// How far the game underneath drops while a lesson's up.
 const DUCK: f32 = 0.3;
@@ -26,7 +27,7 @@ impl Lesson {
         let go = crate::control_name(ctx, Act::Action);
         if self.line + 1 < self.lines.len() {
             if self.line == 0 {
-                s.push_str(" Down arrow for more.");
+                s.push_str(&format!(" {} for more.", cap(&nav_name(ctx, Nav::Down))));
             }
         } else {
             s.push_str(&format!(" Press {go} to keep going."));
@@ -86,7 +87,11 @@ impl State<ChristmasGame> for Lesson {
     }
 
     fn help(&self, ctx: &Ctx<ChristmasGame>) -> String {
-        let go = crate::words::cap(&crate::control_name(ctx, Act::Action));
-        format!("Santa's talking, so the game waits for him. Down arrow reads the next line, and up arrow goes back one. {go} gets you back to playing.")
+        format!(
+            "Santa's talking, so the game waits for him. {} reads the next line, and {} goes back one. {} gets you back to playing.",
+            cap(&nav_name(ctx, Nav::Down)),
+            nav_name(ctx, Nav::Up),
+            cap(&crate::control_name(ctx, Act::Action))
+        )
     }
 }

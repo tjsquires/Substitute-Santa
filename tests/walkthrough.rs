@@ -1,6 +1,6 @@
 use substitute_santa::play::{Play, Probe, Stage};
 use substitute_santa::{ChristmasGame, Mode, Title};
-use hearken::{Call, Headless, InputEvent, Key};
+use hearken::{Call, ControllerAxis, ControllerButton, Headless, InputEvent, Key};
 
 /// The title, past Santa's first-launch text.
 fn start() -> Headless<ChristmasGame> {
@@ -389,4 +389,231 @@ fn page_up_and_down_change_the_music_on_the_title() {
     h.press(Key::PageUp);
     assert_eq!(music(&h), before);
     assert_eq!(h.app.top_name(), "title");
+}
+
+fn tap(h: &mut Headless<ChristmasGame>, b: ControllerButton) {
+    h.send(InputEvent::button(b));
+    h.frame(1.0 / 30.0);
+    h.send(InputEvent::button_up(b));
+    h.frame(1.0 / 30.0);
+}
+
+/// Words only a keyboard player can use.
+fn keyboard_talk(text: &str) -> Option<&'static str> {
+    ["arrow", "Enter", "Escape", "Space", "Shift", "F1", "Hold Z", "hold Z"].into_iter().find(|k| text.contains(k))
+}
+
+#[test]
+fn on_a_controller_the_hints_name_the_controller() {
+    use ControllerButton as B;
+    let mut h = Headless::new((), Title::new());
+    h.connect_pad();
+    tap(&mut h, B::B); // out of Santa's text
+    assert_eq!(h.app.top_name(), "title");
+    h.clear();
+
+    // Santa's text again, the help, and a group of sounds.
+    h.press(Key::Home);
+    for _ in 0..5 {
+        tap(&mut h, B::DPadDown);
+    }
+    h.clear();
+    tap(&mut h, B::A);
+    assert_eq!(h.app.top_name(), "intro");
+    assert!(said(&h).contains("D-pad down or the A button reads the next line"), "{}", said(&h));
+    tap(&mut h, B::B);
+    tap(&mut h, B::DPadDown);
+    tap(&mut h, B::DPadDown);
+    tap(&mut h, B::A);
+    assert_eq!(h.app.top_name(), "help");
+    assert!(said(&h).contains("The B button gets you out"), "{}", said(&h));
+    assert_eq!(keyboard_talk(&said(&h)), None, "{}", said(&h));
+    tap(&mut h, B::B);
+
+    // Practice, through its lessons, braking lesson and all.
+    let mut h = Headless::new((), Play::with_seed(Mode::Practice, Some(7)));
+    h.connect_pad();
+    tap(&mut h, B::DPadUp);
+    h.clear();
+    let mut all = String::new();
+    for i in 0..(60 * 30) {
+        if h.app.top_name() == "lesson" {
+            h.frame(1.0 / 30.0);
+            tap(&mut h, B::DPadDown);
+            // Hushing the screen reader doesn't make it the keyboard.
+            h.send(InputEvent::key(Key::LCtrl));
+            h.send(InputEvent::key_up(Key::LCtrl));
+            tap(&mut h, B::A);
+        }
+        // Around and around, so it passes the house sooner or later.
+        let x = if i % 300 < 60 { i16::MAX } else { 0 };
+        h.send(InputEvent::axis(ControllerAxis::LeftX, x));
+        h.frame(1.0 / 30.0);
+        all.push_str(&said(&h));
+        h.clear();
+    }
+    assert!(all.contains("Press the A button to keep going"), "{all}");
+    assert_eq!(keyboard_talk(&all), None, "{all}");
+}
+
+/// The results, read on a controller and then on the keyboard.
+#[test]
+fn the_results_follow_what_youre_holding() {
+    let mut h = Headless::new((), Play::with_seed(Mode::Eve, Some(5)).starting_at(298.0));
+    h.connect_pad();
+    tap(&mut h, ControllerButton::DPadUp);
+    for _ in 0..90 {
+        h.frame(1.0 / 30.0);
+    }
+    assert_eq!(h.app.top_name(), "results");
+    assert!(said(&h).contains("The A button plays Timed mode again. The B button goes back"), "{}", said(&h));
+    h.clear();
+    h.press(Key::Down);
+    assert!(said(&h).contains("Enter plays Timed mode again. Escape goes back"), "{}", said(&h));
+}
+
+/// Left and a bit down on the stick turns you and leaves your height alone,
+/// and down and a bit left only dives.
+#[test]
+fn a_push_thats_a_little_off_straight_goes_one_way() {
+    let fly = |x: f64, y: f64| {
+        let probe = Probe::default();
+        let mut h = Headless::new((), Play::with_seed(Mode::Endless, Some(42)).with_probe(probe.clone()));
+        h.connect_pad();
+        h.frame(1.0 / 30.0);
+        let before = probe.borrow().clone();
+        h.send(InputEvent::axis(ControllerAxis::LeftX, (x * 32767.0) as i16));
+        h.send(InputEvent::axis(ControllerAxis::LeftY, (y * 32767.0) as i16));
+        for _ in 0..15 {
+            h.frame(1.0 / 30.0);
+        }
+        let after = probe.borrow().clone();
+        (after.bearing - before.bearing, after.above_roof - before.above_roof)
+    };
+    // SDL's Y grows downward: 20 degrees below straight left.
+    let (turned, height) = fly(-0.94, 0.34);
+    assert!(turned.abs() > 10.0 && height.abs() < 0.01, "turned {turned}, height {height}");
+    let (_, straight) = fly(0.0, 0.94);
+    let (_, off) = fly(-0.34, 0.94);
+    assert!(straight < -3.0 && (straight - off).abs() < 0.01, "{straight} {off}");
+    // A worn stick that rests a little off the middle does nothing.
+    let (_, rest) = fly(0.15, 0.15);
+    assert!(rest.abs() < 0.01, "{rest}");
+    // A real diagonal does both.
+    let (turned, height) = fly(-0.7, 0.7);
+    assert!(turned.abs() > 10.0 && height < -2.0, "turned {turned}, height {height}");
+}
+
+/// Not braking over their yard gets you told, by name.
+#[test]
+fn the_first_yards_remind_you_to_hold_the_brake() {
+    for braking in [false, true] {
+        let probe = Probe::default();
+        let mut h = Headless::new((), Play::with_seed(Mode::Endless, Some(42)).with_probe(probe.clone()));
+        for _ in 0..(40 * 30) {
+            let p = probe.borrow().clone();
+            for (k, on) in [(Key::Left, p.bearing < -4.0), (Key::Right, p.bearing > 4.0), (Key::Z, braking && p.distance < 80.0)] {
+                h.send(if on { InputEvent::key(k) } else { InputEvent::key_up(k) });
+            }
+            h.frame(1.0 / 30.0);
+            if said(&h).contains("' yard.") {
+                break;
+            }
+        }
+        assert!(said(&h).contains("' yard."), "{}", said(&h));
+        assert_eq!(said(&h).contains("Hold Z till you land"), !braking, "{}", said(&h));
+    }
+}
+
+/// Practice, for somebody who can't make anything of the pings or the
+/// panning: once they're near the house, Santa's words alone, half a second
+/// late, get them down.
+#[test]
+fn santas_words_alone_land_you_in_practice() {
+    for seed in 1..=20 {
+        let probe = Probe::default();
+        let mut h = Headless::new((), Play::with_seed(Mode::Practice, Some(seed)).with_probe(probe.clone()));
+        let dt = 1.0 / 30.0;
+        let mut order = String::new();
+        let mut coming: Vec<(u32, String)> = Vec::new();
+        let mut landed = None;
+        let mut log = String::new();
+        for i in 0..(90 * 30) {
+            if h.app.top_name() == "lesson" {
+                h.press(Key::Space);
+                h.send(InputEvent::key_up(Key::Space));
+            }
+            let p = probe.borrow().clone();
+            if p.stage != Some(Stage::Flying) {
+                landed = Some(i);
+                break;
+            }
+            for line in h.spoken() {
+                let call = ["Too low", "Turn", "A little", "Come down", "Perfect", "Straight", "Missed"].iter().any(|w| line.starts_with(w));
+                if call {
+                    log.push_str(&format!("{:.1}s {:.0}m {line}\n", i as f64 * dt, p.distance));
+                    coming.push((i + 15, line));
+                }
+            }
+            h.clear();
+            while coming.first().is_some_and(|(at, _)| *at <= i) {
+                order = coming.remove(0).1;
+            }
+            let (left, right, up, down) = if p.distance > 110.0 {
+                order.clear();
+                (p.bearing < -5.0, p.bearing > 5.0, false, false)
+            } else {
+                (
+                    order.contains("left"),
+                    order.contains("right"),
+                    order.contains("climb"),
+                    order.contains("Come down"),
+                )
+            };
+            for (k, on) in [(Key::Left, left), (Key::Right, right), (Key::Up, up), (Key::Down, down)] {
+                h.send(if on { InputEvent::key(k) } else { InputEvent::key_up(k) });
+            }
+            h.frame(dt);
+        }
+        assert!(landed.is_some(), "seed {seed} never landed:\n{log}");
+        println!("seed {seed}: landed at {:.0}s", landed.unwrap() as f64 * dt);
+    }
+}
+
+/// Over the top: practice says why, with how far off you were, and then
+/// talks you down. A real night only says you missed.
+#[test]
+fn flying_over_the_top_gets_the_reason_in_practice_only() {
+    for mode in [Mode::Practice, Mode::Endless] {
+        let probe = Probe::default();
+        let mut h = Headless::new((), Play::with_seed(mode, Some(42)).with_probe(probe.clone()));
+        let mut text = String::new();
+        let mut near = false;
+        for _ in 0..(60 * 30) {
+            if h.app.top_name() == "lesson" {
+                text.push_str(&said(&h));
+                h.clear();
+                h.press(Key::Space);
+                h.send(InputEvent::key_up(Key::Space));
+            }
+            let p = probe.borrow().clone();
+            near |= p.distance < 25.0;
+            for (k, on) in [(Key::Left, p.bearing < -4.0 && !near), (Key::Right, p.bearing > 4.0 && !near)] {
+                h.send(if on { InputEvent::key(k) } else { InputEvent::key_up(k) });
+            }
+            h.frame(1.0 / 30.0);
+            text.push_str(&said(&h));
+            h.clear();
+            if text.contains("Missed it") {
+                break;
+            }
+        }
+        if mode == Mode::Practice {
+            assert!(text.contains("You were about ") && text.contains(" meters too high"), "{text}");
+            assert!(text.contains("Come down, "), "{text}");
+        } else {
+            assert!(text.contains("Missed it. Turn around and come back."), "{text}");
+            assert!(!text.contains("Come down"), "{text}");
+        }
+    }
 }

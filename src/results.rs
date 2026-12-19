@@ -2,7 +2,7 @@
 
 use hearken::{Ctx, InputEvent, Key, State};
 
-use crate::{words, Act, ChristmasGame, Mode, Play, Title};
+use crate::{nav_name, words, Act, ChristmasGame, Mode, Nav, Play, Title};
 
 /// How long the keys that leave this screen are ignored, so a key still
 /// held from the night doesn't skip past your score.
@@ -15,8 +15,6 @@ pub struct Results {
     out_of_hearts: bool,
     best: bool,
     summary: String,
-    /// The summary with what the keys do, as first spoken.
-    full: String,
     /// Seconds since the screen opened.
     open_for: f64,
     best_streak: u32,
@@ -31,7 +29,6 @@ impl Results {
             out_of_hearts,
             best: false,
             summary: String::new(),
-            full: String::new(),
             open_for: 0.0,
             best_streak: 0,
         }
@@ -40,6 +37,17 @@ impl Results {
     pub fn with_streak(mut self, best: u32) -> Results {
         self.best_streak = best;
         self
+    }
+
+    /// The summary with what the keys do.
+    fn full(&self, ctx: &Ctx<ChristmasGame>) -> String {
+        format!(
+            "{} {} plays {} again. {} goes back to the title.",
+            self.summary,
+            words::cap(&nav_name(ctx, Nav::Choose)),
+            self.mode.name(),
+            words::cap(&nav_name(ctx, Nav::Back))
+        )
     }
 }
 
@@ -78,14 +86,9 @@ impl State<ChristmasGame> for Results {
         );
         ctx.audio.play("sfx/score", hearken::Bus::UI);
         ctx.audio.play_music(Some("music/results"), true);
-        self.full = format!(
-            "{} Enter plays {} again. Escape goes back to the title.",
-            self.summary,
-            self.mode.name()
-        );
         // Queued, so whatever the night said last (the sunrise, the last
         // heart) gets finished first.
-        let line = self.full.clone();
+        let line = self.full(ctx);
         ctx.say_queued(line);
     }
 
@@ -105,7 +108,7 @@ impl State<ChristmasGame> for Results {
             || event.pressed() == Some(Key::Up)
             || matches!(act, Some(Act::Up | Act::Down))
         {
-            let s = self.full.clone();
+            let s = self.full(ctx);
             ctx.say(s);
             return;
         }
@@ -124,10 +127,7 @@ impl State<ChristmasGame> for Results {
         vec![self.summary.clone()]
     }
 
-    fn help(&self, _ctx: &Ctx<ChristmasGame>) -> String {
-        format!(
-            "{} Enter plays again. Escape goes back to the title. Down arrow reads this again.",
-            self.summary
-        )
+    fn help(&self, ctx: &Ctx<ChristmasGame>) -> String {
+        format!("{} {} reads this again.", self.full(ctx), words::cap(&nav_name(ctx, Nav::Down)))
     }
 }

@@ -24,7 +24,7 @@ Endless keeps going until your hearts run out. Every house gets a little busier 
 
 ## Practice Mode
 
-New to the sleigh? Pick Practice Mode on the title menu. It's Santa's sleigh simulator. There's no clock or score, and nothing costs you a heart. Santa talks you through your first landing. After that, each house adds one new thing. First a dog, then footsteps on the stairs, then a cat and some cookies, then planes and geese, then a star, and last of all, a delivery drone.
+New to the sleigh? Pick Practice Mode on the title menu. It's Santa's sleigh simulator. There's no clock or score, and nothing costs you a heart. Santa talks you through your first landing, turn by turn if you need it. If you miss, he tells you how far off you were. After that, each house adds one new thing. First a dog, then footsteps on the stairs, then a cat and some cookies, then planes and geese, then a star, and last of all, a delivery drone.
 
 ## Learn game sounds
 
@@ -42,7 +42,7 @@ Milk and cookies give you a heart back. If your hearts are already full, Timed m
 
 The sleigh always flies forward. You can't stop it. The reindeer are very committed.
 
-Left and Right turn. Up climbs and Down dives. That's the arrow keys, W A S D, or the left stick.
+Left and Right turn. Up climbs and Down dives. That's the arrow keys, W A S D, the left stick, or the D-pad. Push the stick on a diagonal to do both at once.
 
 Hold Shift or the right trigger to boost. Hold Z or the left trigger to brake.
 
@@ -66,7 +66,7 @@ When you get into their yard, the reindeer slow down on their own, unless you're
 
 To land, fly right over the chimney while the chime is going. There's no land button. You just touch down.
 
-Come in too fast and you bounce off the roof. Hold the brake on the way in and you'll get a soft landing, which is worth bonus points. A soft landing sparkles. A thud just clunks.
+Come in too fast and you bounce off the roof. So when you get to their yard, hold the brake, which is Z or the left trigger, and don't let go till you're down. Tapping it doesn't do much, since the reindeer speed right back up. Hold it the whole way and you'll get a soft landing, which is worth bonus points. A soft landing sparkles. A thud just clunks.
 
 Come in too low and you fly into the side of the house. Bonk. Stay above the roof until you're over the chimney.
 
@@ -76,7 +76,7 @@ Later in the night, a gust of wind might shove you sideways as you come into a y
 
 From the second house on, some roofs have a delivery drone circling them. Some company's trying to muscle in on Christmas. The yard line ends with "Drone!" when there's one, and you'll hear it whining round the roof, right at the height you come in to land. Fly into it and you lose a heart and get knocked back.
 
-Turn toward the whine. When you hear a tick, it's dead ahead, so press Space, or A on a controller. Rudolph shines his nose in its camera and down it goes. In Timed mode that's 5 more seconds on the clock, and in Endless it's 40 points. The lantern takes a couple of seconds to recharge, so aim first. Then come round and land.
+Turn toward the whine. When it's right in front of you, press Space, or A on a controller. Rudolph shines his nose in its camera and down it goes. In Timed mode that's 5 more seconds on the clock, and in Endless it's 40 points. The lantern takes a couple of seconds to recharge, so aim first. Then come round and land.
 
 ## Planes and geese
 
@@ -94,7 +94,7 @@ Once you're near the house, no new planes or geese show up. Geese that are alrea
 
 On a lot of trips between houses, you'll hear a quick blink blink. That's a star showing up, somewhere between you and the next house, a little off to one side. Then it twinkles so you can find it.
 
-Turn toward the twinkle. Once you're facing it, the height pings lock onto the star instead of the roof, and a tick tells you it's dead ahead. The higher the ping, the higher you are. When the pings turn into a chime, you're level with the star, so fly right through. Turn back toward the house and the pings are the roof's again. In Timed mode, a star puts 15 seconds back on the clock. In Endless, it's worth 50 points.
+Turn toward the twinkle. Once you're facing it, the height pings lock onto the star instead of the roof. The higher the ping, the higher you are. When the pings turn into a chime, you're level with the star, so fly right through. Turn back toward the house and the pings are the roof's again. In Timed mode, a star puts 15 seconds back on the clock. In Endless, it's worth 50 points.
 
 Stars don't wait around. If you take too long, the twinkle fades and it's gone.
 

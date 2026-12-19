@@ -72,6 +72,7 @@ impl Menu for Pause {
 
     /// Moving off "Return to the title" calls off the leaving.
     fn handle_input(&mut self, ctx: &mut Ctx<ChristmasGame>, event: &InputEvent) {
+        crate::note_input(ctx, event);
         let before = self.menu.index;
         menu_input(self, ctx, event);
         if self.menu.index != before {

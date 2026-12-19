@@ -131,7 +131,6 @@ pub struct Play {
     room_dirs: [Option<f64>; 5],
     ping_in: f64,
     star_ping_in: f64,
-    star_on_course: bool,
     low_in: f64,
     trees_in: f64,
     /// Your height last frame, to tell when you're going down.
@@ -147,7 +146,10 @@ pub struct Play {
     tips: u32,
     tip_cd: f64,
     behind_for: f64,
-    closest: f64,
+    /// Santa's talk-down: seconds since he last said something, and what
+    /// that was.
+    talk_for: f64,
+    talk_last: String,
     lesson_timer: Option<(f64, Kind)>,
     /// Practice traffic: the plane's been, the geese still to come.
     traffic_on: bool,
@@ -160,8 +162,6 @@ pub struct Play {
     retry_steps: bool,
     star_passed: bool,
     drone_passed: bool,
-    /// Facing the drone: its tick has played.
-    drone_on_course: bool,
     /// Practice's goodbye has been said.
     practice_done: bool,
     star_timer: Option<f64>,
@@ -171,8 +171,6 @@ pub struct Play {
     coach_cd: f64,
     turned: f64,
     last_bearing: f64,
-    /// The soft tick when the chimney comes dead ahead.
-    on_course: bool,
     /// Keys still held from the sleigh don't walk you into the wall.
     walk_lock: bool,
     /// Where the listener is and faces, for sharpening the panning.
@@ -219,7 +217,6 @@ impl Play {
             room_dirs: [None; 5],
             ping_in: 0.0,
             star_ping_in: 0.0,
-            star_on_course: false,
             low_in: 0.0,
             trees_in: 0.0,
             last_z: 0.0,
@@ -229,7 +226,8 @@ impl Play {
             tips: 0,
             tip_cd: 0.0,
             behind_for: 0.0,
-            closest: f64::MAX,
+            talk_for: 0.0,
+            talk_last: String::new(),
             lesson_timer: None,
             traffic_on: false,
             plane_passed: false,
@@ -239,14 +237,12 @@ impl Play {
             retry_steps: false,
             star_passed: false,
             drone_passed: false,
-            drone_on_course: false,
             practice_done: false,
             star_timer: None,
             heard_comet: false,
             coach_cd: 0.0,
             turned: 0.0,
             last_bearing: 0.0,
-            on_course: false,
             walk_lock: false,
             ear: (Vec3::new(0.0, 0.0, 0.0), 0.0),
             lessons: Vec::new(),
@@ -295,13 +291,11 @@ impl Play {
     fn stick(ctx: &Ctx<ChristmasGame>) -> (f64, f64) {
         let ax = ctx.controller.axis(ControllerAxis::LeftX);
         let ay = -ctx.controller.axis(ControllerAxis::LeftY);
+        if ax.abs().max(ay.abs()) > STICK_REST {
+            return (ax, ay);
+        }
         let held = |a| if ctx.action_held(a) { 1.0 } else { 0.0 };
-        let dx = held(Act::Right) - held(Act::Left);
-        let dy = held(Act::Up) - held(Act::Down);
-        (
-            if ax.abs() > 0.05 { ax } else { dx },
-            if ay.abs() > 0.05 { ay } else { dy },
-        )
+        (held(Act::Right) - held(Act::Left), held(Act::Up) - held(Act::Down))
     }
 
     /// Where the house is: "Hendersons, 140 meters at 2 o'clock, 20 meters
@@ -536,8 +530,7 @@ impl Play {
         ctx.audio.set_volume(self.flight.bells, 0.55);
         ctx.audio.set_volume(self.flight.wind, 0.3 + pace * 0.4);
         let d = self.sky.distance_to_house();
-        // A drone whines round the roof, heard once you're on your way in,
-        // with a tick when it's dead ahead: flash it then.
+        // A drone whines round the roof, heard once you're on your way in.
         let drone = self.sky.drone_at().filter(|_| d < 160.0);
         match (drone, self.flight.drone == Sound::NONE) {
             (Some((x, y, z)), fresh) => {
@@ -547,18 +540,10 @@ impl Play {
                     ctx.audio.set_volume(self.flight.drone, DRONE_VOLUME);
                 }
                 ctx.audio.set_position(self.flight.drone, Some(p));
-                let b = s.bearing_to(x, y).abs();
-                if !self.drone_on_course && b < sky::ZAP_AIM && s.distance_to(x, y) < sky::ZAP_RANGE {
-                    self.drone_on_course = true;
-                    ctx.audio.play_at("sfx/ahead", p, Bus::EFFECTS);
-                } else if b > sky::ZAP_AIM + 6.0 {
-                    self.drone_on_course = false;
-                }
             }
             (None, false) => {
                 ctx.audio.stop(self.flight.drone, 300);
                 self.flight.drone = Sound::NONE;
-                self.drone_on_course = false;
             }
             (None, true) => {}
         }
@@ -583,12 +568,6 @@ impl Play {
             ctx.audio.set_position(self.flight.star, Some(p));
             let sb = s.bearing_to(st.x, st.y).abs();
             star_lock = sb < STAR_LOCK;
-            if !self.star_on_course && sb < 6.0 {
-                self.star_on_course = true;
-                ctx.audio.play_at("sfx/ahead", p, Bus::EFFECTS);
-            } else if sb > 12.0 {
-                self.star_on_course = false;
-            }
             if star_lock {
                 self.star_ping_in -= dt;
                 if self.star_ping_in <= 0.0 {
@@ -606,17 +585,6 @@ impl Play {
             } else {
                 self.star_ping_in = 0.0;
             }
-        } else {
-            self.star_on_course = false;
-        }
-        let b = s.bearing_to(self.sky.house.x, self.sky.house.y).abs();
-        if star_lock {
-            // The star has the pings for now.
-        } else if !self.on_course && b < 6.0 && d > 30.0 {
-            self.on_course = true;
-            ctx.audio.play("sfx/ahead", Bus::EFFECTS);
-        } else if b > 12.0 {
-            self.on_course = false;
         }
 
         // Pings for the roof's height, faster as you close in: higher
@@ -744,7 +712,7 @@ impl Play {
                 ctx.audio.play("sfx/bounce", Bus::EFFECTS);
                 ctx.rumble(Effect::bump(0.6));
                 let brake = crate::control_name(ctx, Act::Brake);
-                ctx.say(format!("Too fast! You bounced right off the roof. Hold {brake} on the way in."));
+                ctx.say(format!("Too fast! You bounced right off the roof. Hold {brake} the whole way in, and don't let go till you're down."));
             }
             SkyEvent::Gust { from_left } => {
                 let (rx, ry) = s.right();
@@ -757,6 +725,7 @@ impl Play {
                 ctx.audio.play_at("sfx/gust", self.at(p), Bus::EFFECTS);
                 ctx.say_queued(if from_left { "Gust from the left!" } else { "Gust from the right!" });
             }
+            SkyEvent::Missed(miss) => self.missed(ctx, miss),
             SkyEvent::EnterYard => {
                 ctx.audio.play("sfx/yard", Bus::EFFECTS);
                 self.yards_told += 1;
@@ -765,11 +734,20 @@ impl Play {
                 }
                 let line = if self.yards_told <= 2 && self.chatty() {
                     format!(
-                        "Over the {}' yard. Slow down and drop toward the roof. Once the pings turn into a chime, you're low enough, so fly over the chimney.",
-                        self.family()
+                        "Over the {}' yard. Hold {} the whole way in, and drop toward the roof. Once the pings turn into a chime, you're low enough, so fly over the chimney.",
+                        self.family(),
+                        crate::control_name(ctx, Act::Brake)
                     )
                 } else {
-                    format!("The {}' yard.", self.family())
+                    // The first couple of houses, and after a rough landing,
+                    // a reminder for anyone not braking yet.
+                    let braking = ctx.action_held(Act::Brake);
+                    let remind = self.run.mode != Mode::Practice && !braking && (self.run.delivered < 2 || !self.soft);
+                    if remind {
+                        format!("The {}' yard. Hold {} till you land.", self.family(), crate::control_name(ctx, Act::Brake))
+                    } else {
+                        format!("The {}' yard.", self.family())
+                    }
                 };
                 let line = if self.sky.drone.is_some() { format!("{line} Drone!") } else { line };
                 ctx.say_queued(line);
@@ -786,7 +764,7 @@ impl Play {
                 ctx.rumble(Effect::bump(0.6));
                 let act = crate::control_name(ctx, Act::Action);
                 let why = if self.run.mode == Mode::Practice {
-                    format!("Thwack! Turn toward the whine, and when it ticks, press {act}.")
+                    format!("Thwack! Turn toward the whine, and when it's right in front of you, press {act}.")
                 } else {
                     "Thwack! A delivery drone clips the sleigh. Somebody's air fryer is going to be late.".to_string()
                 };
@@ -842,7 +820,12 @@ impl Play {
                 // A sparkle for a soft one, a clunk for a thud.
                 ctx.audio.play(if soft { "sfx/soft_land" } else { "sfx/thud" }, Bus::EFFECTS);
                 if self.chatty() {
-                    ctx.say(if soft { "Soft landing! Hear that sparkle? That's bonus points." } else { "Landed. Kind of a thud, but it counts. Slower and lower next time for the sparkle." });
+                    ctx.say(if soft {
+                        "Soft landing! Hear that sparkle? That's bonus points.".to_string()
+                    } else {
+                        let brake = crate::control_name(ctx, Act::Brake);
+                        format!("Landed. Kind of a thud, but it counts. Next time, hold {brake} the whole way down and you'll get the sparkle.")
+                    });
                 }
                 if self.stage.set(ctx, Stage::Down) {
                     self.timer = DOWN_SECONDS;
@@ -1208,8 +1191,6 @@ impl Play {
             }
         }
         self.turned = 0.0;
-        self.on_course = false;
-        self.closest = f64::MAX;
         if self.run.mode == Mode::Practice {
             let delivered = format!("Delivered! {}", self.next_house_line());
             self.practice_takeoff(ctx);
@@ -1382,7 +1363,8 @@ impl Play {
         let diff = self.run.difficulty();
         match self.stage.get() {
             Stage::Flying => {
-                let (x, mut y) = Self::stick(ctx);
+                let (x, y) = Self::stick(ctx);
+                let (x, mut y) = straighten(x, y);
                 if self.climb_latch {
                     if y.abs() < 0.2 {
                         self.climb_latch = false;
@@ -1405,6 +1387,9 @@ impl Play {
                 self.update_flight_sound(ctx, dt);
                 if self.run.mode == Mode::Practice {
                     self.practice_flight(ctx, dt);
+                    if self.lessons.is_empty() {
+                        self.talk_down(ctx, dt);
+                    }
                 } else {
                     self.coach(ctx, dt);
                 }
@@ -1481,6 +1466,7 @@ const TIP_AHEAD: u32 = 1;
 const TIP_PINGS: u32 = 2;
 const TIP_CHIME: u32 = 4;
 const TIP_DONE: u32 = 8;
+const TIP_BRAKE: u32 = 16;
 
 impl Play {
     /// The lesson a practice house teaches, by how many you've done.
@@ -1546,7 +1532,7 @@ impl Play {
         }
         if bearing.abs() < 12.0 && d > sky::APPROACH && self.tips & TIP_AHEAD == 0 && self.tip_cd == 0.0 {
             self.tips |= TIP_AHEAD;
-            teach(&mut self.lessons, "There you go, it's dead ahead. That tick means you're lined up. Keep the crackle in front of you and the reindeer do the rest. Well, they don't, actually. Ho ho hooo!");
+            teach(&mut self.lessons, "There you go, it's dead ahead. Keep the crackle in front of you and the reindeer do the rest. Well, they don't, actually. Ho ho hooo!");
             return;
         }
         if bearing.abs() > 110.0 && d > 20.0 {
@@ -1562,28 +1548,95 @@ impl Play {
         }
         if d < sky::APPROACH && self.tips & TIP_PINGS == 0 {
             self.tips |= TIP_PINGS;
+            teach(&mut self.lessons, format!(
+                "Those pings tell you how high you are over their roof. The higher the ping, the higher you are. Hold {down} till the pings turn into a chime. See? Told you they don't do it all."
+            ));
+            return;
+        }
+        if d < sky::YARD && self.tips & TIP_BRAKE == 0 {
+            self.tips |= TIP_BRAKE;
             let brake = crate::control_name(ctx, Act::Brake);
             teach(&mut self.lessons, format!(
-                "Those pings tell you how high you are over their roof. The higher the ping, the higher you are. Hold {brake} to slow down, and hold {down} till the pings turn into a chime. See? Told you they don't do it all."
+                "This is their yard, so it's time to brake. Hold {brake} down and keep holding it till you land. Don't just tap it, because the second you let go, the reindeer speed right back up. Come in too fast and you bounce off the roof. I did that once, and Dasher still brings it up. Ho ho hooo!"
             ));
             return;
         }
         if (0.0..=sky::LAND_WINDOW).contains(&above) && d < sky::YARD && self.tips & TIP_CHIME == 0 {
             self.tips |= TIP_CHIME;
             teach(&mut self.lessons, format!("Chime! Let go of {down} and fly right over the chimney."));
+        }
+    }
+
+    /// Practice, the first landing and any after a miss: Santa talks you
+    /// down, a few words at a time. The way to turn first, then your height.
+    fn talk_down(&mut self, ctx: &mut Ctx<ChristmasGame>, dt: f64) {
+        self.talk_for += dt;
+        let d = self.sky.distance_to_house();
+        if d > sky::APPROACH || self.run.delivered > 0 && self.sky.tries == 0 {
+            self.talk_last.clear();
             return;
         }
-        self.closest = self.closest.min(d);
-        if self.closest < 15.0 && d > 30.0 && self.tip_cd == 0.0 {
-            self.tip_cd = 12.0;
-            self.closest = f64::MAX;
-            let line = if self.heard_comet {
-                "Missed it. Turn around and come back."
-            } else {
-                "Missed it. No big deal, I guess. I never miss. Turn around and come back. The reindeer slow down in the yard, so you can turn pretty tight. Well, they do early in the night. Comet's the navigator, and he gets tired, so the later it gets, the more of the work he leaves to you. He also farts a lot. Be ready for that. Ho ho hooo!"
-            };
+        let h = &self.sky.house;
+        let b = self.sky.sleigh.bearing_to(h.x, h.y);
+        let above = self.sky.above_roof();
+        let over = above - sky::LAND_WINDOW;
+        let side = if b < 0.0 { "left" } else { "right" };
+        // The kind of call, so a changing number isn't a new one.
+        let (kind, line) = if above < 0.5 {
+            ("low", "Too low, climb!".to_string())
+        } else if b.abs() > 90.0 {
+            (side, format!("Turn around, keep going {side}."))
+        } else if b.abs() > 35.0 {
+            (side, format!("Turn {side}."))
+        } else if b.abs() > 12.0 {
+            (if b < 0.0 { "bit left" } else { "bit right" }, format!("A little {side}."))
+        } else if over > 0.5 {
+            ("high", format!("Come down, {}.", words::meters(over)))
+        } else {
+            ("good", "Perfect, stay right there.".to_string())
+        };
+        // The same thing waits a while and "perfect" is only said once. A
+        // new one waits a moment, unless it's the one that means stop: past
+        // that you'd be through the roof or halfway round again.
+        let turns = [side, "left", "right", "bit left", "bit right"];
+        let straight = turns.contains(&self.talk_last.as_str()) && !turns.contains(&kind);
+        let same = kind == self.talk_last;
+        let wait = if same {
+            TALK_REPEAT
+        } else if straight || matches!(kind, "good" | "low") {
+            0.0
+        } else {
+            TALK_NEW
+        };
+        if self.talk_for < wait || same && kind == "good" {
+            return;
+        }
+        self.talk_last = kind.to_string();
+        self.talk_for = 0.0;
+        ctx.say(if straight { format!("Straight. {line}") } else { line });
+    }
+
+    /// Flew by without landing. Practice says why, and what to do about it.
+    fn missed(&mut self, ctx: &mut Ctx<ChristmasGame>, miss: sky::Miss) {
+        if !self.chatty() {
+            if self.coach_cd == 0.0 {
+                self.coach_cd = 25.0;
+                ctx.say("Missed it. Turn around and come back.");
+            }
+            return;
+        }
+        let why = match miss {
+            sky::Miss::High(over) => format!("Missed it. You were about {} too high. Turn around, and come down till you hear the chime.", words::meters(over)),
+            sky::Miss::Wide => "Missed it. You were low enough, but you went past the side of the chimney. Turn around and come back.".to_string(),
+        };
+        // Let that get said before the next call.
+        self.talk_for = TALK_NEW - 5.0;
+        self.talk_last.clear();
+        if !self.heard_comet {
             self.heard_comet = true;
-            teach(&mut self.lessons, line);
+            teach(&mut self.lessons, format!("{why} No big deal, I guess. I never miss. The reindeer slow down in the yard, so you can turn pretty tight. Well, they do early in the night. Comet's the navigator, and he gets tired, so the later it gets, the more of the work he leaves to you. He also farts a lot. Be ready for that. Ho ho hooo!"));
+        } else {
+            ctx.say(why);
         }
     }
 
@@ -1625,7 +1678,7 @@ impl Play {
                     self.sky.add_drone(&mut self.rng);
                 }
                 let act = crate::control_name(ctx, Act::Action);
-                teach(&mut self.lessons, format!("Last thing, I promise. Delivery drones. Some company's trying to muscle in on Christmas, and their drones circle the roofs so nobody else can land. Rude. This house has one. Listen for the whine. Turn toward it, and when it ticks, press {act}. Rudolph uses that red nose to shine so bright and mess up the drone! Ho ho hoooo! Man, watching someone's air fryer I didn't deliver be late brings me great joy. On a real night, that gets you extra time in Timed mode and points in Endless mode. Then come round and land."));
+                teach(&mut self.lessons, format!("Last thing, I promise. Delivery drones. Some company's trying to muscle in on Christmas, and their drones circle the roofs so nobody else can land. Rude. This house has one. Listen for the whine. Turn toward it, and when it's right in front of you, press {act}. Rudolph uses that red nose to shine so bright and mess up the drone! Ho ho hoooo! Man, watching someone's air fryer I didn't deliver be late brings me great joy. On a real night, that gets you extra time in Timed mode and points in Endless mode. Then come round and land."));
             }
             n if n >= 5 && !self.practice_done => {
                 self.practice_done = true;
@@ -1636,7 +1689,8 @@ impl Play {
                 } else {
                     "One heads up. Comet's the navigator, and he gets tired, so the later it gets, the more of the work he leaves to you. He also farts a lot. Be ready for that. Ho ho hooo! So by the end of the night, you'll be braking and pulling up on your own, and the roofs feel smaller."
                 };
-                teach(&mut self.lessons, format!("And that's practice! You're ready for Christmas Eve. {comet} Fly around in here as long as you like. Escape pauses, and you can head back to the title from there. Look, I've been doing this for hundreds of years. One vibe coded lesson is all you get. It's easy. You'll be fine!"));
+                let pause = words::cap(&crate::nav_name(ctx, crate::Nav::Pause));
+                teach(&mut self.lessons, format!("And that's practice! You're ready for Christmas Eve. {comet} Fly around in here as long as you like. {pause} pauses, and you can head back to the title from there. Look, I've been doing this for hundreds of years. One vibe coded lesson is all you get. It's easy. You'll be fine!"));
             }
             _ => {}
         }
@@ -1693,7 +1747,6 @@ impl Play {
             self.turned = 0.0;
         }
         self.last_bearing = bearing;
-        self.closest = self.closest.min(d);
         if self.coach_cd > 0.0 {
             return;
         }
@@ -1707,11 +1760,8 @@ impl Play {
         if self.turned > 540.0 {
             self.turned = 0.0;
             self.coach_cd = 25.0;
-            ctx.say("You're going in circles. Keep turning till the crackle's right in front of you. When it ticks, let go.");
-        } else if self.closest < 15.0 && d > 30.0 {
-            self.closest = f64::MAX;
-            self.coach_cd = 25.0;
-            ctx.say("Missed it. Turn around and come back.");
+            let stick = if crate::on_pad(ctx) { " of the stick" } else { "" };
+            ctx.say(format!("You're going in circles. Keep turning till the crackle's right in front of you, then let go{stick}."));
         }
     }
 }
@@ -1752,6 +1802,33 @@ pub(crate) const DRONE_VOLUME: f32 = 0.7;
 
 /// Seconds between one whip of the branches and the next, while you sink.
 pub(crate) const TREES_GAP: f64 = 0.8;
+
+/// Santa's talk-down: how long before he repeats himself, and how soon he'll
+/// say something new.
+const TALK_REPEAT: f64 = 4.0;
+const TALK_NEW: f64 = 1.6;
+
+/// A stick pushed less than this is a stick at rest: worn ones don't quite
+/// come back to the middle.
+const STICK_REST: f64 = 0.1;
+/// How far off straight a push can be, as a share of the way you're mostly
+/// pushing, and still count as straight.
+const STRAIGHT: f64 = 0.45;
+
+/// Nobody pushes a stick perfectly straight, and a bit of down in your left
+/// is a dive you never asked for. A push that's mostly one way is only that
+/// way; a real diagonal still does both, easing in so there's no jump.
+fn straighten(x: f64, y: f64) -> (f64, f64) {
+    let slack = STRAIGHT * x.abs().max(y.abs());
+    let ease = |v: f64, other: f64| {
+        if v.abs() >= other.abs() {
+            v
+        } else {
+            v.signum() * (v.abs() - slack).max(0.0) / (1.0 - STRAIGHT)
+        }
+    };
+    (ease(x, y), ease(y, x))
+}
 
 /// How hard the panning leans toward the sides, in degrees at 45: a sound
 /// 10 degrees off ends up about 18 off. Smooth at dead ahead, so standing
@@ -1855,7 +1932,7 @@ impl Play {
             None => {
                 self.geese_passed = true;
                 self.star_timer = Some(2.0);
-                teach(&mut self.lessons, "That's it for traffic! Now the fun part, stars. When you hear a blink blink, a star just showed up, somewhere between you and the next house. Turn toward the twinkle. Once you're facing it, the pings lock onto the star, and you'll hear a tick when it's dead ahead. The higher the ping, the higher you are. When it chimes, you're level with it, so fly right through. Turn back to the house and the pings are the roof's again.");
+                teach(&mut self.lessons, "That's it for traffic! Now the fun part, stars. When you hear a blink blink, a star just showed up, somewhere between you and the next house. Turn toward the twinkle. Once you're facing it, the pings lock onto the star. The higher the ping, the higher you are. When it chimes, you're level with it, so fly right through. Turn back to the house and the pings are the roof's again.");
             }
         }
     }
@@ -1891,5 +1968,25 @@ mod pan_tests {
         let p = Vec3::new(ear.x + 0.5, ear.y + 0.5, 0.0);
         let got = angle(ear, 0.0, sharpen(ear, 0.0, p, 5.0));
         assert!(got > 0.0 && got < 15.0, "{got}");
+    }
+}
+
+#[cfg(test)]
+mod stick_tests {
+    use super::straighten;
+
+    #[test]
+    fn mostly_one_way_is_only_one_way_and_diagonals_have_no_jump() {
+        assert_eq!(straighten(-0.9, -0.3), (-0.9, 0.0));
+        assert_eq!(straighten(0.3, 0.9), (0.0, 0.9));
+        assert_eq!(straighten(0.0, 0.0), (0.0, 0.0));
+        let (x, y) = straighten(0.7, -0.7);
+        assert!((x - 0.7).abs() < 1e-9 && (y + 0.7).abs() < 1e-9);
+        // All the way round, a small move of the stick is a small change.
+        let at = |deg: f64| straighten(deg.to_radians().cos(), deg.to_radians().sin());
+        for d in 0..360 {
+            let (a, b) = (at(d as f64), at(d as f64 + 1.0));
+            assert!((a.0 - b.0).abs() < 0.06 && (a.1 - b.1).abs() < 0.06, "{d}: {a:?} {b:?}");
+        }
     }
 }

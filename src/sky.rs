@@ -34,6 +34,9 @@ pub const LAND_WINDOW: f64 = 4.0;
 pub const LAND_SPEED: f64 = 10.5;
 /// This slow or slower is a soft landing.
 pub const SOFT_SPEED: f64 = 8.5;
+/// Come this near the chimney, then get this far away again, and you missed.
+const MISS_NEAR: f64 = 15.0;
+const MISS_AWAY: f64 = 30.0;
 /// The yard: close enough to be lining up a landing.
 pub const YARD: f64 = 60.0;
 /// In the yard the reindeer slow to this unless you boost: just under the
@@ -98,6 +101,14 @@ pub fn wrap_radians(mut r: f64) -> f64 {
 fn night(start_late: (f64, f64), difficulty: f64) -> f64 {
     let k = (difficulty / 12.0).clamp(0.0, 1.0);
     start_late.0 + (start_late.1 - start_late.0) * k
+}
+
+/// What a miss was: over the top, or past the side.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Miss {
+    /// This many meters too high, at your lowest.
+    High(f64),
+    Wide,
 }
 
 /// How much the reindeer still help: 1 early in the night, fading to 0 as
@@ -242,6 +253,8 @@ pub enum SkyEvent {
     Bounce,
     Gust { from_left: bool },
     EnterYard,
+    /// Flew by the chimney and away again without landing.
+    Missed(Miss),
     Landed { soft: bool },
     /// A star to fly through, and what became of it.
     StarSpawned,
@@ -304,6 +317,10 @@ pub struct Sky {
     safe: f64,
     bounced: bool,
     in_yard: bool,
+    /// Misses and bounces at this house.
+    pub tries: u32,
+    /// The lowest you've been over the roof this time by, once you're close.
+    by: Option<f64>,
     /// No traffic till the first delivery: let a new player hear the job first.
     pub first_house: bool,
     /// Families visited lately, so the same name doesn't come round twice a night.
@@ -350,6 +367,8 @@ impl Sky {
             gust_tried: false,
             safe: 0.0,
             bounced: false,
+            tries: 0,
+            by: None,
             in_yard: false,
         }
     }
@@ -382,6 +401,8 @@ impl Sky {
         self.gust_tried = false;
         self.bounced = false;
         self.in_yard = false;
+        self.tries = 0;
+        self.by = None;
         self.safe = SAFE_SECONDS;
         // A chasing flock was circling the house: it comes after you
         // again, a little way behind, one trip fewer to go.
@@ -568,10 +589,22 @@ impl Sky {
         } else if d > YARD + 25.0 {
             self.in_yard = false;
         }
+        if d < MISS_NEAR {
+            let above = self.above_roof();
+            self.by = Some(self.by.map_or(above, |low| low.min(above)));
+        } else if d > MISS_AWAY {
+            if let Some(low) = self.by.take() {
+                let over = low - LAND_WINDOW;
+                let miss = if over > 0.0 { Miss::High(over) } else { Miss::Wide };
+                self.tries += 1;
+                out.push(SkyEvent::Missed(miss));
+            }
+        }
         if d < self.roof_radius {
             let above = self.above_roof();
             if above < 0.0 {
                 out.push(SkyEvent::Crash);
+                self.by = None;
                 self.knock_back();
                 return out;
             }
@@ -584,6 +617,9 @@ impl Sky {
                     return out;
                 }
                 self.bounced = true;
+                // That was this try: going on past isn't another miss.
+                self.tries += 1;
+                self.by = None;
                 self.sleigh.z = self.house.roof + 8.0;
                 out.push(SkyEvent::Bounce);
             }
@@ -605,6 +641,7 @@ impl Sky {
             let close = self.sleigh.distance_to(x, y) < DRONE_REACH && (self.sleigh.z - z).abs() < DRONE_REACH_UP;
             if self.drone_safe <= 0.0 && close {
                 out.push(SkyEvent::DroneHit);
+                self.by = None;
                 self.knock_back();
                 self.drone_safe = 2.0;
             }
