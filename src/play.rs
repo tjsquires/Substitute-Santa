@@ -2,6 +2,7 @@
 //! room. `sky` and `house` decide what happens; this screen reads the
 //! controls and turns what happens into sound and speech.
 
+use hearken::audio::Start;
 use hearken::rumble::Effect;
 use hearken::{
     Bus, ControllerAxis, Ctx, InputEvent, Key, Phase, Phases, Sound, State, TouchMode, Vec3,
@@ -16,10 +17,9 @@ use crate::{words, Act, ChristmasGame, Results};
 /// A meter in the house is this many sound units, so a few steps across the
 /// room is a clear change.
 const ROOM_SCALE: f32 = 3.5;
-/// The room's loops play this much louder, to make up for the steep falloff.
-const ROOM_LOUD: f32 = 1.1;
-/// The purr, on top of that: a cat's quiet, and he costs hearts.
-const PURR_LOUD: f64 = 1.6;
+/// The engine won't play anything above 1.0, so the sounds that swell (planes,
+/// geese, the cat, the stairs) are recorded 5 dB hot and start out here.
+pub(crate) const EASY: f32 = 0.56;
 /// Meters from his edge where the purr starts swelling.
 const CAT_HEARD: f64 = 3.0;
 /// Seconds sliding down the chimney and climbing back up.
@@ -149,6 +149,9 @@ pub struct Play {
     /// Santa's talk-down: seconds since he last said something, and what
     /// that was.
     talk_for: f64,
+    /// Seconds close in without landing. Past a few, turning back just
+    /// circles the roof, so it's straight on out and then turn.
+    talk_near: f64,
     talk_last: String,
     lesson_timer: Option<(f64, Kind)>,
     /// Practice traffic: the plane's been, the geese still to come.
@@ -178,6 +181,11 @@ pub struct Play {
     /// Practice lessons waiting to be shown, and whether one's up now.
     lessons: Vec<String>,
     in_lesson: bool,
+    /// What to do now, said the moment the lesson closes.
+    after: Option<String>,
+    /// The button that closed a lesson at the tree, still held this long:
+    /// it's somebody setting the present down, so it counts.
+    carry: Option<f64>,
     /// What's under the tree at this house, named when you're done.
     gifts: Vec<&'static str>,
     /// Presents given lately, so the same one doesn't come round twice a night.
@@ -227,6 +235,7 @@ impl Play {
             tip_cd: 0.0,
             behind_for: 0.0,
             talk_for: 0.0,
+            talk_near: 0.0,
             talk_last: String::new(),
             lesson_timer: None,
             traffic_on: false,
@@ -246,6 +255,8 @@ impl Play {
             walk_lock: false,
             ear: (Vec3::new(0.0, 0.0, 0.0), 0.0),
             lessons: Vec::new(),
+            after: None,
+            carry: None,
             in_lesson: false,
             gifts: Vec::new(),
             recent_presents: Vec::new(),
@@ -426,26 +437,21 @@ impl Play {
         let stairs_at = self.glide(4, Self::room_pos(house::STAIRS), dt);
         let r = &self.rooms;
         ctx.audio.set_position(r.fire, Some(fire_at));
-        ctx.audio.set_volume(r.fire, ROOM_LOUD * behind_dim(me, house::FIREPLACE));
+        ctx.audio.set_volume(r.fire, behind_dim(me, house::FIREPLACE));
         ctx.audio.set_position(r.tree, Some(tree_at));
-        ctx.audio.set_volume(r.tree, ROOM_LOUD * behind_dim(me, tree));
+        ctx.audio.set_volume(r.tree, behind_dim(me, tree));
         if let (Some(c), Some(at)) = (cookies, plate_at) {
             ctx.audio.set_position(r.plate, Some(at));
-            ctx.audio.set_volume(r.plate, ROOM_LOUD * behind_dim(me, c));
+            ctx.audio.set_volume(r.plate, behind_dim(me, c));
         }
         if let (Some(c), Some(at)) = (cat, purr_at) {
             ctx.audio.set_position(r.purr, Some(at));
-            // Louder than the rest of the room, and much louder the last
-            // couple of meters, so you hear him before you're on him.
-            let edge = edge.unwrap_or(9.0);
-            let close = (1.0 - edge / CAT_HEARD).clamp(0.0, 1.0);
-            let chase = if stalking { 1.3 } else { 1.0 };
-            ctx.audio.set_volume(r.purr, (ROOM_LOUD as f64 * PURR_LOUD * (1.0 + 2.5 * close * close) * chase) as f32 * behind_dim(me, c));
+            ctx.audio.set_volume(r.purr, purr_volume(edge.unwrap_or(9.0), stalking) * behind_dim(me, c));
         }
         ctx.audio.set_position(r.stairs, Some(stairs_at));
         // They get louder all the way down.
         if let Some(p) = coming {
-            ctx.audio.set_volume(r.stairs, ROOM_LOUD * (0.4 + 1.4 * p) as f32);
+            ctx.audio.set_volume(r.stairs, stairs_volume(p));
         }
     }
 
@@ -469,15 +475,9 @@ impl Play {
             .start_loop("sfx/tree", Some(Self::room_pos(room.tree)), Bus::EFFECTS);
         if let Some(c) = room.cookies {
             r.plate = ctx.audio.start_loop("sfx/plate", Some(Self::room_pos(c)), Bus::EFFECTS);
-            ctx.audio.set_volume(r.plate, ROOM_LOUD);
-        }
-        // The room's distances are steep now, so its loops start louder.
-        for snd in [r.fire, r.tree] {
-            ctx.audio.set_volume(snd, ROOM_LOUD);
         }
         if let Some(c) = room.cat {
-            r.purr = ctx.audio.start_loop("sfx/purr", Some(Self::room_pos(c)), Bus::EFFECTS);
-            ctx.audio.set_volume(r.purr, ROOM_LOUD);
+            r.purr = ctx.audio.start_at_with("sfx/purr", Some(Self::room_pos(c)), Bus::EFFECTS, Start::LOOP.volume(EASY));
         }
     }
 
@@ -554,9 +554,7 @@ impl Play {
             if let Some(h) = self.sky.hazards.iter().find(|h| h.id == *id) {
                 ctx.audio
                     .set_position(*snd, Some(self.at(Vec3::new(h.x as f32, h.y as f32, h.z as f32))));
-                // Roaring as it closes in, so you know it's about to pass.
-                let close = (1.0 - s.distance_to(h.x, h.y) / 150.0).max(0.0);
-                ctx.audio.set_volume(*snd, (1.0 + close * 1.8) as f32);
+                ctx.audio.set_volume(*snd, traffic_volume(s.distance_to(h.x, h.y)));
             }
         }
         // Whatever you're facing gets the height pings: turn toward a star
@@ -669,7 +667,7 @@ impl Play {
                         "Geese ahead! Climb over them or turn away.".to_string(),
                     ),
                 };
-                let snd = ctx.audio.start_loop(key, Some(self.at(p)), Bus::EFFECTS);
+                let snd = ctx.audio.start_at_with(key, Some(self.at(p)), Bus::EFFECTS, Start::LOOP.volume(EASY));
                 self.flight.hazards.push((id, snd));
                 ctx.say(line);
             }
@@ -777,8 +775,6 @@ impl Play {
                 let Some(st) = self.sky.star.clone() else { return };
                 let p = self.at(Vec3::new(st.x as f32, st.y as f32, st.z as f32));
                 self.flight.star = ctx.audio.start_loop("sfx/star", Some(p), Bus::EFFECTS);
-                // Far off at first, so it's turned up to be heard.
-                ctx.audio.set_volume(self.flight.star, 2.5);
                 // The blink blink is the alert; the twinkle and its pings
                 // lead you in. No words, so nothing gets talked over.
                 ctx.audio.play_at("sfx/star_appear", p, Bus::EFFECTS);
@@ -841,8 +837,13 @@ impl Play {
         let room = if self.run.mode == Mode::Practice {
             let plan = self.practice_plan();
             let mut r = Room::with_plan(&mut self.rng, plan);
-            // Practice teaches the grown-up on the stairs.
-            r.grown_up();
+            // One house teaches the grown-up on the stairs, the next one the
+            // kid. After the lessons it could be either.
+            match self.run.delivered {
+                2 => r.grown_up(),
+                3 => r.kid_wakes(),
+                _ => {}
+            }
             r
         } else {
             Room::new(&mut self.rng, diff)
@@ -881,6 +882,9 @@ impl Play {
                 room.hold_off(2.0);
             }
             teach(&mut self.lessons, line);
+            if self.run.delivered == 0 {
+                self.after = Some("Okay, go find that tree.".into());
+            }
             return;
         }
         let count = if presents > 1 {
@@ -915,7 +919,8 @@ impl Play {
                 ctx.audio.play("sfx/at_tree", Bus::EFFECTS);
                 let lesson = self.run.mode == Mode::Practice && self.run.delivered == 0;
                 let line = if lesson {
-                    teach(&mut self.lessons, format!("Hear that jingle? You made it to the tree. Anything you reach in a house jingles like that. Hold {act} to set the present down, and don't let go till you hear it land. Because you're taking my place this year, you'll also know what each present is. For better or worse. Ho ho hooo!"));
+                    teach(&mut self.lessons, "Hear that jingle? You made it to the tree. Anything you reach in a house jingles like that. As soon as I'm done talking, you get to set the present down. Because you're taking my place this year, you'll also know what each present is. For better or worse. Ho ho hooo!");
+                    self.after = Some(format!("Okay, now hold {act}, and don't let go till you hear the present land."));
                     return;
                 } else if !self.chatty() {
                     return;
@@ -960,9 +965,14 @@ impl Play {
                     self.rooms.tree = Sound::NONE;
                     let mut what = words::and_list(&self.gifts);
                     let aside = self.gifts.iter().find_map(|g| words::present_aside(g));
+                    // The first house gets talked back to the fireplace right
+                    // away, later ones only if it's taking a while.
+                    self.talk_last.clear();
+                    self.talk_for = if self.run.delivered == 0 { TALK_NEW } else { -8.0 };
+                    let down = crate::control_name(ctx, Act::Down);
                     if self.run.mode == Mode::Practice && self.run.delivered == 0 {
                         teach(&mut self.lessons, format!(
-                            "Perfect. You leave {what} under the tree.{} Now walk back to the crackling fireplace and press {act} to climb out.",
+                            "Perfect. You leave {what} under the tree.{} Now for the crackling fireplace. It's behind you, and you don't turn around in a house, you just walk backwards. Hold {down} till you hear the jingle, then press {act} to climb out.",
                             aside.map(|a| format!(" {a}")).unwrap_or_default()
                         ));
                     } else if self.chatty() {
@@ -1008,10 +1018,8 @@ impl Play {
             }
             HouseEvent::CatMoves => {
                 if let Some(c) = room.cat_pos() {
-                    ctx.audio.play_at("sfx/mrrp", self.at(Self::room_pos(c)), Bus::EFFECTS);
+                    ctx.audio.start_at_with("sfx/mrrp", Some(self.at(Self::room_pos(c))), Bus::EFFECTS, Start::ONCE.volume(EASY));
                 }
-                // Back to an everyday purr; it warns again up close.
-                ctx.audio.set_volume(self.rooms.purr, ROOM_LOUD);
             }
             HouseEvent::CatClose => {
                 // The purr jumps up as you get close.
@@ -1023,7 +1031,8 @@ impl Play {
                 }
             }
             HouseEvent::NothingHere => {
-                ctx.say("Nothing here to grab.");
+                let way = self.way_to_fire().map(|(_, line)| format!(" Fireplace: {line}")).unwrap_or_default();
+                ctx.say(format!("Nothing here to grab.{way}"));
             }
             HouseEvent::StillHavePresent => ctx.say("You've still got the present! Tree first, then the fireplace."),
             HouseEvent::Leave => {
@@ -1044,37 +1053,32 @@ impl Play {
             }
             HouseEvent::CatStalks => {
                 if let Some(c) = room.cat_pos() {
-                    ctx.audio.play_at("sfx/mrrp", self.at(Self::room_pos(c)), Bus::EFFECTS);
+                    ctx.audio.start_at_with("sfx/mrrp", Some(self.at(Self::room_pos(c))), Bus::EFFECTS, Start::ONCE.volume(EASY));
                 }
-                ctx.audio.set_volume(self.rooms.purr, ROOM_LOUD * 1.6);
                 ctx.say(if self.chatty() { "Here comes the cat! Walk away from him. You're faster. When his trill goes low and cross, he's about to pounce, so step away quick." } else { "Cat's coming!" });
             }
             HouseEvent::CatCrouch => {
                 // A low, cross mrrp right where it is: move!
                 if let Some(c) = room.cat_pos() {
-                    let s = ctx.audio.play_at("sfx/mrrp", self.at(Self::room_pos(c)), Bus::EFFECTS);
-                    ctx.audio.set_pitch(s, POUNCE_PITCH);
-                    ctx.audio.set_volume(s, POUNCE_VOLUME);
+                    let cross = Start::ONCE.pitch(POUNCE_PITCH).volume(POUNCE_VOLUME);
+                    ctx.audio.start_at_with("sfx/mrrp", Some(self.at(Self::room_pos(c))), Bus::EFFECTS, cross);
                 }
             }
             HouseEvent::CatGaveUp => {
                 if let Some(c) = room.cat_pos() {
-                    ctx.audio.play_at("sfx/mrrp", self.at(Self::room_pos(c)), Bus::EFFECTS);
+                    ctx.audio.start_at_with("sfx/mrrp", Some(self.at(Self::room_pos(c))), Bus::EFFECTS, Start::ONCE.volume(EASY));
                 }
-                ctx.audio.set_volume(self.rooms.purr, ROOM_LOUD);
                 if self.chatty() {
                     ctx.say("He's lost interest. For now.");
                 }
             }
             HouseEvent::CatMissed => {
-                ctx.audio.set_volume(self.rooms.purr, ROOM_LOUD);
                 if self.chatty() {
                     ctx.say("Missed you! He gives up.");
                 }
             }
             HouseEvent::CatSwat => {
                 ctx.audio.play("sfx/yowl", Bus::EFFECTS);
-                ctx.audio.set_volume(self.rooms.purr, ROOM_LOUD);
                 self.lose_heart(ctx, "The cat got you! Right on the ankle.");
                 if self.run.mode == Mode::Practice {
                     teach(&mut self.lessons, "He got you. When you hear that trill and the purr starts coming closer, walk away. You're faster than he is. Lead him off, then double back to the tree.");
@@ -1108,12 +1112,11 @@ impl Play {
             }
             HouseEvent::StepsStart { kid } => {
                 let p = self.at(Self::room_pos(house::STAIRS));
-                self.rooms.stairs = ctx.audio.start_loop("sfx/stairs", Some(p), Bus::EFFECTS);
+                self.rooms.stairs = ctx.audio.start_at_with("sfx/stairs", Some(p), Bus::EFFECTS, Start::LOOP.volume(if kid { EASY } else { stairs_volume(0.0) }));
                 if kid {
                     ctx.audio.play_at("sfx/kid", p, Bus::EFFECTS);
                     ctx.say("Freeze! \"Mom? Is that Santa?\"");
                 } else {
-                    ctx.audio.set_volume(self.rooms.stairs, ROOM_LOUD * 0.4);
                     ctx.say(if self.chatty() {
                         "Someone's coming downstairs! Finish up and get out, or hide in a corner and don't move."
                     } else {
@@ -1186,7 +1189,7 @@ impl Play {
         for id in &waiting {
             if let Some(h) = self.sky.hazards.iter().find(|h| h.id == *id) {
                 let p = Vec3::new(h.x as f32, h.y as f32, h.z as f32);
-                let snd = ctx.audio.start_loop("sfx/geese", Some(self.at(p)), Bus::EFFECTS);
+                let snd = ctx.audio.start_at_with("sfx/geese", Some(self.at(p)), Bus::EFFECTS, Start::LOOP.volume(EASY));
                 self.flight.hazards.push((*id, snd));
             }
         }
@@ -1289,7 +1292,14 @@ impl State<ChristmasGame> for Play {
 
     fn resume(&mut self, ctx: &mut Ctx<ChristmasGame>) {
         if std::mem::take(&mut self.in_lesson) {
-            // Back from a practice lesson: straight on, no status.
+            // Back from a practice lesson: what to do now, no status.
+            if let Some(line) = self.after.take() {
+                ctx.say(line);
+                self.talk_for = TALK_NEW - 2.0;
+            }
+            if self.room.as_ref().is_some_and(Room::can_place) {
+                self.carry = Some(0.0);
+            }
             self.show_lessons(ctx);
         }
     }
@@ -1401,7 +1411,8 @@ impl Play {
                 }
             }
             Stage::Inside => {
-                let (mut x, mut y) = Self::stick(ctx);
+                let (x, y) = Self::stick(ctx);
+                let (mut x, mut y) = straighten(x, y);
                 if self.walk_lock {
                     if x == 0.0 && y == 0.0 {
                         self.walk_lock = false;
@@ -1417,7 +1428,16 @@ impl Play {
                     room.retry_steps(4.0);
                 }
                 let holding = ctx.action_held(Act::Action);
-                let events = room.step(Walk { x, y }, holding, dt, diff);
+                let mut events = room.step(Walk { x, y }, holding, dt, diff);
+                if let Some(t) = &mut self.carry {
+                    *t += dt;
+                    if !holding || !room.can_place() {
+                        self.carry = None;
+                    } else if *t >= CARRY_HOLD {
+                        self.carry = None;
+                        events.push(room.act());
+                    }
+                }
                 // Your ears glide after you rather than jumping a step at a
                 // time, so things right beside you turn smoothly as you pass.
                 let pos = Self::room_pos((room.x, room.y));
@@ -1432,6 +1452,9 @@ impl Play {
                     if !self.stage.is(Stage::Inside) {
                         return;
                     }
+                }
+                if self.lessons.is_empty() {
+                    self.talk_back(ctx, dt);
                 }
             }
             Stage::Up => {
@@ -1476,7 +1499,8 @@ impl Play {
             0 => base,
             1 => Plan { dog: true, ..base },
             2 => Plan { steps: true, presents: 2, ..base },
-            3 => Plan { cat: true, cookies: true, presents: 2, ..base },
+            3 => Plan { steps: true, presents: 2, ..base },
+            4 => Plan { cat: true, cookies: true, presents: 2, ..base },
             _ => Plan::random(&mut self.rng, 3.0),
         }
     }
@@ -1488,10 +1512,11 @@ impl Play {
         let act = crate::control_name(ctx, Act::Action);
         let fam = self.family();
         Some(match self.run.delivered {
-            0 => format!("Down the chimney! You're in the {fam}' living room, right by the fireplace. Hear the buzzing lights and that jingly ornament? That's the tree. Walk over to it."),
+            0 => format!("Down the chimney! You're in the {fam}' living room, right by the fireplace. Hear the buzzing lights and that jingly ornament? That's the tree. Walk over to it. You never turn in a house, you just step forward, back, left or right."),
             1 => format!("The {fam} have a dog. When it growls, press {act} quick to toss it a treat. Then do the present like last time. Dogs love me. You're not me, so I'm giving you treats. Anyway, Santa rule number one is don't wake people up. Ho ho hooo! Dogs bark, so surely you can put that together!"),
             2 => format!("Somebody at the {fam}' is a light sleeper, and you've got two presents this time. When you hear them coming down the stairs, you've got a few seconds. Either finish up and get back up the chimney, or hide in a corner. The corner jingles when you're in it. Then don't move a muscle till they go back to bed. Rustling paper counts as moving. Ask me how I know. Just know that if you hide, they take time to search the house. That's precious time you could be making people happy. But if you rush it, they see you. Remember what we talked about? We didn't? Santa is never seen. Ho ho hooo!"),
-            3 => format!("There's a cat in here, purring somewhere on the floor. Walk around him, not through him. And since cats are a real pain, he'll get up and come after you, too. Be quick. You might have to lead him away from the tree first. There's also a plate of cookies. Follow the clinking and press {act} to eat. On a real night, that wins you back a heart. PS, Santa is a dog person. Stupid cats. Except Bynx. And Chomper. The rest of them can drink spoiled milk! Ho ho hooo!"),
+            3 => format!("The {fam}' kid is supposed to be asleep. Yeah, right. Hiding in a corner is for grown-ups. With a kid, there's no time. If you hear \"Mom? Is that Santa?\", freeze right where you are. Let go of everything, even the present, and wait till they go back to bed. You can yell at a kid ten times to clean their room and they won't hear you. One squeaky floorboard, though? Every time. Ho ho hooo!"),
+            4 => format!("There's a cat in here, purring somewhere on the floor. Walk around him, not through him. And since cats are a real pain, he'll get up and come after you, too. Be quick. You might have to lead him away from the tree first. There's also a plate of cookies. Follow the clinking and press {act} to eat. On a real night, that wins you back a heart. PS, Santa is a dog person. Stupid cats. Except Bynx. And Chomper. The rest of them can drink spoiled milk! Ho ho hooo!"),
             _ => format!("The {fam}' living room."),
         })
     }
@@ -1559,6 +1584,7 @@ impl Play {
             teach(&mut self.lessons, format!(
                 "This is their yard, so it's time to brake. Hold {brake} down and keep holding it till you land. Don't just tap it, because the second you let go, the reindeer speed right back up. Come in too fast and you bounce off the roof. I did that once, and Dasher still brings it up. Ho ho hooo!"
             ));
+            self.after = Some(format!("Okay, hold {brake} now, till you land."));
             return;
         }
         if (0.0..=sky::LAND_WINDOW).contains(&above) && d < sky::YARD && self.tips & TIP_CHIME == 0 {
@@ -1581,9 +1607,18 @@ impl Play {
         let above = self.sky.above_roof();
         let over = above - sky::LAND_WINDOW;
         let side = if b < 0.0 { "left" } else { "right" };
+        if d > sky::MISS_AWAY {
+            self.talk_near = 0.0;
+        } else if d < sky::MISS_NEAR {
+            self.talk_near += dt;
+        }
+        let circling = self.talk_near > TALK_CIRCLING && (b.abs() > 90.0 || self.talk_last == "out");
         // The kind of call, so a changing number isn't a new one.
         let (kind, line) = if above < 0.5 {
             ("low", "Too low, climb!".to_string())
+        } else if circling {
+            let down = if over > 0.5 { format!(" Come down, {}.", words::meters(over)) } else { String::new() };
+            ("out", format!("You're past it. Fly straight.{down}"))
         } else if b.abs() > 90.0 {
             (side, format!("Turn around, keep going {side}."))
         } else if b.abs() > 35.0 {
@@ -1599,11 +1634,13 @@ impl Play {
         // new one waits a moment, unless it's the one that means stop: past
         // that you'd be through the roof or halfway round again.
         let turns = [side, "left", "right", "bit left", "bit right"];
-        let straight = turns.contains(&self.talk_last.as_str()) && !turns.contains(&kind);
+        let straight = turns.contains(&self.talk_last.as_str()) && !turns.contains(&kind) && kind != "out";
         let same = kind == self.talk_last;
         let wait = if same {
             TALK_REPEAT
-        } else if straight || matches!(kind, "good" | "low") {
+        } else if matches!(kind, "good" | "low" | "out") {
+            f64::MIN
+        } else if straight {
             0.0
         } else {
             TALK_NEW
@@ -1614,6 +1651,45 @@ impl Play {
         self.talk_last = kind.to_string();
         self.talk_for = 0.0;
         ctx.say(if straight { format!("Straight. {line}") } else { line });
+    }
+
+    /// Practice, with the presents down: which way the fireplace is from
+    /// here, in steps. None once you're there.
+    fn way_to_fire(&self) -> Option<(&'static str, String)> {
+        let room = self.room.as_ref().filter(|r| self.chatty() && r.placed)?;
+        let (dx, dy) = (house::FIREPLACE.0 - room.x, house::FIREPLACE.1 - room.y);
+        if dx.hypot(dy) < house::FIREPLACE_REACH {
+            return None;
+        }
+        let steps = |m: f64| {
+            let n = (m.abs() / house::STRIDE).round().max(1.0) as u32;
+            if n == 1 { "1 step".to_string() } else { format!("{n} steps") }
+        };
+        let side = if dx < 0.0 { "left" } else { "right" };
+        Some(if dx.abs() <= house::STRIDE {
+            ("back", format!("Straight back, {}.", steps(dy)))
+        } else if dy.abs() <= house::STRIDE {
+            (side, format!("{}, {}.", words::cap(side), steps(dx)))
+        } else {
+            (if dx < 0.0 { "back left" } else { "back right" }, format!("Back {}, and {side} {}.", steps(dy), steps(dx)))
+        })
+    }
+
+    /// Santa talks you back to the fireplace, the way he talks you down.
+    fn talk_back(&mut self, ctx: &mut Ctx<ChristmasGame>, dt: f64) {
+        self.talk_for += dt;
+        let Some((kind, line)) = self.way_to_fire() else { return };
+        // Not over somebody on the stairs or a growling dog.
+        if self.room.as_ref().is_some_and(|r| r.footsteps_on() || r.growling()) {
+            return;
+        }
+        let wait = if kind == self.talk_last { TALK_REPEAT } else { 0.3 };
+        if self.talk_for < wait {
+            return;
+        }
+        self.talk_last = kind.to_string();
+        self.talk_for = 0.0;
+        ctx.say(line);
     }
 
     /// Flew by without landing. Practice says why, and what to do about it.
@@ -1647,7 +1723,7 @@ impl Play {
                 self.tips |= TIP_DONE;
                 teach(&mut self.lessons, "Nice! That's the whole job. Seriously, that's it. Okay, well, that's the job, all right, but there are, well, problems. Ho ho hooo! Each of the next few houses adds one new thing to worry about.");
             }
-            4 => {
+            5 => {
                 let lesson = "Next up, traffic. A plane's coming as soon as I'm done talking. You'll hear which side it's on, and whether it's above you, below you, or right at your height. If it's right at your height, climb or dive, your pick. Geese after that.";
                 // Room to fly: the lesson, the plane and the geese all
                 // before you reach the yard.
@@ -1656,14 +1732,14 @@ impl Play {
                 self.lesson_timer = Some((2.0, Kind::Plane));
                 teach(&mut self.lessons, lesson);
             }
-            n if n >= 5 && self.geese_passed && !self.star_passed => {
+            n if n >= 6 && self.geese_passed && !self.star_passed => {
                 self.sky.push_house_out(400.0);
                 if self.star_timer.is_none() {
                     self.star_timer = Some(3.0);
                     teach(&mut self.lessons, "Not so fast. You still owe me a star, and one's on the way.");
                 }
             }
-            n if n >= 5 && !self.geese_passed => {
+            n if n >= 6 && !self.geese_passed => {
                 self.sky.push_house_out(400.0);
                 self.traffic_hit = None;
                 if self.lesson_timer.is_none() {
@@ -1672,7 +1748,7 @@ impl Play {
                     teach(&mut self.lessons, "Not so fast. You still owe me some traffic, and it's on the way.");
                 }
             }
-            n if n >= 5 && self.star_passed && !self.drone_passed => {
+            n if n >= 6 && self.star_passed && !self.drone_passed => {
                 self.sky.push_house_out(400.0);
                 if self.sky.drone.is_none() {
                     self.sky.add_drone(&mut self.rng);
@@ -1680,7 +1756,7 @@ impl Play {
                 let act = crate::control_name(ctx, Act::Action);
                 teach(&mut self.lessons, format!("Last thing, I promise. Delivery drones. Some company's trying to muscle in on Christmas, and their drones circle the roofs so nobody else can land. Rude. This house has one. Listen for the whine. Turn toward it, and when it's right in front of you, press {act}. Rudolph uses that red nose to shine so bright and mess up the drone! Ho ho hoooo! Man, watching someone's air fryer I didn't deliver be late brings me great joy. On a real night, that gets you extra time in Timed mode and points in Endless mode. Then come round and land."));
             }
-            n if n >= 5 && !self.practice_done => {
+            n if n >= 6 && !self.practice_done => {
                 self.practice_done = true;
                 ctx.settings.game.practiced = true;
                 ctx.save_settings();
@@ -1793,9 +1869,31 @@ impl Play {
     }
 }
 
+/// Seconds: a tap that closes a lesson is shorter than this, a hold isn't.
+const CARRY_HOLD: f64 = 0.3;
+
 /// The cat's trill when it's about to pounce: low and cross.
 pub(crate) const POUNCE_PITCH: f32 = 0.7;
-pub(crate) const POUNCE_VOLUME: f32 = 2.0;
+pub(crate) const POUNCE_VOLUME: f32 = 1.0;
+
+/// Planes and geese, `d` meters off: they roar as they close in, so you know
+/// they're about to pass.
+fn traffic_volume(d: f64) -> f32 {
+    EASY + (1.0 - EASY) * (1.0 - d / 150.0).clamp(0.0, 1.0) as f32
+}
+
+/// The cat, `edge` meters off: much louder the last couple of meters, so you
+/// hear him before you're on him, and a bit louder when he's after you.
+fn purr_volume(edge: f64, stalking: bool) -> f32 {
+    let close = (1.0 - edge / CAT_HEARD).clamp(0.0, 1.0) as f32;
+    let chase = if stalking { 1.3 } else { 1.0 };
+    ((EASY + (1.0 - EASY) * close * close) * chase).min(1.0)
+}
+
+/// Somebody on the stairs, `p` of the way down.
+pub(crate) fn stairs_volume(p: f64) -> f32 {
+    0.25 + 0.75 * p.clamp(0.0, 1.0) as f32
+}
 
 /// Easy to find, without sitting on top of everything else.
 pub(crate) const DRONE_VOLUME: f32 = 0.7;
@@ -1807,6 +1905,8 @@ pub(crate) const TREES_GAP: f64 = 0.8;
 /// say something new.
 const TALK_REPEAT: f64 = 4.0;
 const TALK_NEW: f64 = 1.6;
+/// This long right by the chimney without landing is going round it.
+const TALK_CIRCLING: f64 = 5.0;
 
 /// A stick pushed less than this is a stick at rest: worn ones don't quite
 /// come back to the middle.
@@ -1972,8 +2072,8 @@ mod pan_tests {
 }
 
 #[cfg(test)]
-mod stick_tests {
-    use super::straighten;
+mod tests {
+    use super::*;
 
     #[test]
     fn mostly_one_way_is_only_one_way_and_diagonals_have_no_jump() {
@@ -1988,5 +2088,21 @@ mod stick_tests {
             let (a, b) = (at(d as f64), at(d as f64 + 1.0));
             assert!((a.0 - b.0).abs() < 0.06 && (a.1 - b.1).abs() < 0.06, "{d}: {a:?} {b:?}");
         }
+    }
+
+    /// The engine stops at 1.0, so anything that swells has to do it below
+    /// that, or it sits at one volume the whole way in.
+    #[test]
+    fn things_get_louder_the_whole_way_in() {
+        let rises = |name: &str, steps: Vec<f32>| {
+            assert!(steps.windows(2).all(|w| w[1] > w[0]), "{name} stops rising: {steps:?}");
+            assert!(steps.iter().all(|v| (0.2..=1.0).contains(v)), "{name} out of range: {steps:?}");
+            assert_eq!(steps.last(), Some(&1.0), "{name}");
+        };
+        rises("traffic", (0..=15).rev().map(|d| traffic_volume(d as f64 * 10.0)).collect());
+        rises("purr", (0..=6).rev().map(|e| purr_volume(e as f64 * 0.5, false)).collect());
+        rises("stairs", (0..=10).map(|p| stairs_volume(p as f64 / 10.0)).collect());
+        assert!(purr_volume(9.0, true) > purr_volume(9.0, false));
+        const { assert!(POUNCE_VOLUME > EASY && POUNCE_VOLUME <= 1.0) };
     }
 }

@@ -7,10 +7,13 @@ use hearken::audio::{Bus, Sound, Start};
 use hearken::menu::{menu_enter, menu_input, Menu, MenuCore, MenuItem};
 use hearken::{Ctx, InputEvent};
 
+use crate::play::EASY;
 use crate::{nav_name, words, Act, ChristmasGame, Nav};
 
 /// The title tune under a group's sounds: down here so it isn't on top of them.
 const MUSIC_UNDER: f32 = 0.25;
+/// How long something takes to close in on you in here.
+const SWELL_SECONDS: f64 = 4.0;
 
 /// One sound in a demo: what, when (seconds in), and how.
 #[derive(Clone, Copy, Debug)]
@@ -19,13 +22,15 @@ struct Cue {
     at: f64,
     pitch: f32,
     volume: f32,
+    /// Where a held sound's volume ends up, if it swells.
+    up_to: Option<f32>,
     /// Looped this many seconds, or 0 for once.
     hold: f64,
 }
 
 impl Cue {
     const fn new(key: &'static str) -> Cue {
-        Cue { key, at: 0.0, pitch: 1.0, volume: 1.0, hold: 0.0 }
+        Cue { key, at: 0.0, pitch: 1.0, volume: 1.0, up_to: None, hold: 0.0 }
     }
     const fn at(self, at: f64) -> Cue {
         Cue { at, ..self }
@@ -35,6 +40,9 @@ impl Cue {
     }
     const fn volume(self, volume: f32) -> Cue {
         Cue { volume, ..self }
+    }
+    const fn up_to(self, up_to: f32) -> Cue {
+        Cue { up_to: Some(up_to), ..self }
     }
     const fn hold(self, hold: f64) -> Cue {
         Cue { hold, ..self }
@@ -60,6 +68,12 @@ fn once(key: &'static str) -> Vec<Cue> {
 
 fn looped(key: &'static str) -> Vec<Cue> {
     vec![Cue::new(key).hold(4.0)]
+}
+
+/// Something coming at you: from how it starts out to how loud it gets right
+/// up close, then a second of that.
+fn closing_in(key: &'static str, from: f32) -> Vec<Cue> {
+    vec![Cue::new(key).volume(from).up_to(1.0).hold(SWELL_SECONDS + 1.0)]
 }
 
 /// Coming down on a roof: the pings drop and quicken, then chime.
@@ -144,12 +158,12 @@ const GROUPS: &[Group] = &[
             Entry {
                 name: "Plane",
                 meaning: "A plane headed your way. It gets louder as it closes in. Climb or dive out of its way.",
-                cues: || looped("sfx/plane"),
+                cues: || closing_in("sfx/plane", EASY),
             },
             Entry {
                 name: "Geese",
                 meaning: "Angry geese, and they steer right at you. Climb over them or turn away, and if they come after you, boost.",
-                cues: || looped("sfx/geese"),
+                cues: || closing_in("sfx/geese", EASY),
             },
             Entry {
                 name: "Close one",
@@ -254,12 +268,12 @@ const GROUPS: &[Group] = &[
             Entry {
                 name: "Cat",
                 meaning: "A cat, purring on the floor somewhere. He gets a lot louder when you're close. Go around him.",
-                cues: || looped("sfx/purr"),
+                cues: || closing_in("sfx/purr", EASY),
             },
             Entry {
                 name: "Cat getting up",
                 meaning: "That little trill means he's up and moving. Sometimes he's coming after you, so walk away from him. You're faster.",
-                cues: || once("sfx/mrrp"),
+                cues: || vec![Cue::new("sfx/mrrp").volume(EASY)],
             },
             Entry {
                 name: "Cat about to pounce",
@@ -294,7 +308,7 @@ const GROUPS: &[Group] = &[
             Entry {
                 name: "Footsteps on the stairs",
                 meaning: "Somebody's coming down. They get louder the closer they are. Finish up and get out, or get into a corner and don't move.",
-                cues: || looped("sfx/stairs"),
+                cues: || closing_in("sfx/stairs", crate::play::stairs_volume(0.0)),
             },
             Entry {
                 name: "Kid",
@@ -362,6 +376,9 @@ impl Demo {
             self.next += 1;
             let start = if c.hold > 0.0 { Start::LOOP } else { Start::ONCE };
             let s = ctx.audio.start_with(c.key, Bus::EFFECTS, start.volume(c.volume).pitch(c.pitch));
+            if let Some(v) = c.up_to {
+                ctx.audio.set_volume_over(s, v, (SWELL_SECONDS * 1000.0) as u32);
+            }
             self.playing.push((s, if c.hold > 0.0 { self.t + c.hold } else { f64::MAX }));
         }
         let t = self.t;
@@ -549,6 +566,17 @@ mod tests {
         }
         for key in SOUNDS {
             assert!(listed.contains(key) != PLAIN.contains(key), "{key} should be in the menu or on the plain list, not both");
+        }
+    }
+
+    /// What the game turns up as it gets close gets louder in here too, so
+    /// you know what close sounds like.
+    #[test]
+    fn things_that_close_in_get_louder_in_the_menu() {
+        for key in ["sfx/plane", "sfx/geese", "sfx/purr", "sfx/stairs"] {
+            let cues: Vec<Cue> =
+                GROUPS.iter().flat_map(|g| g.entries).flat_map(|e| (e.cues)()).filter(|c| c.key == key).collect();
+            assert!(!cues.is_empty() && cues.iter().all(|c| c.up_to == Some(1.0) && c.volume < 0.6), "{key}: {cues:?}");
         }
     }
 

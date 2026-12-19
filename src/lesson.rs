@@ -26,11 +26,9 @@ impl Lesson {
         let mut s = self.lines[self.line].clone();
         let go = crate::control_name(ctx, Act::Action);
         if self.line + 1 < self.lines.len() {
-            if self.line == 0 {
-                s.push_str(&format!(" {} for more.", cap(&nav_name(ctx, Nav::Down))));
-            }
+            s.push_str(&format!(" {} for more.", cap(&nav_name(ctx, Nav::Down))));
         } else {
-            s.push_str(&format!(" Press {go} to keep going."));
+            s.push_str(&format!(" Press {go} to unpause."));
         }
         ctx.say(s);
     }
@@ -79,6 +77,13 @@ impl State<ChristmasGame> for Lesson {
                 self.line += 1;
             }
             self.say_line(ctx);
+        } else if act.is_some() {
+            // Trying to do what he just said: not till he's done.
+            ctx.say(format!(
+                "Still paused. {} for more, or {} to unpause.",
+                cap(&nav_name(ctx, Nav::Down)),
+                crate::control_name(ctx, Act::Action)
+            ));
         }
     }
 
@@ -88,7 +93,7 @@ impl State<ChristmasGame> for Lesson {
 
     fn help(&self, ctx: &Ctx<ChristmasGame>) -> String {
         format!(
-            "Santa's talking, so the game waits for him. {} reads the next line, and {} goes back one. {} gets you back to playing.",
+            "Santa's talking, so the game's paused. {} reads the next line, and {} goes back one. {} unpauses.",
             cap(&nav_name(ctx, Nav::Down)),
             nav_name(ctx, Nav::Up),
             cap(&crate::control_name(ctx, Act::Action))

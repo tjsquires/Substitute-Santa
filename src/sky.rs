@@ -35,8 +35,8 @@ pub const LAND_SPEED: f64 = 10.5;
 /// This slow or slower is a soft landing.
 pub const SOFT_SPEED: f64 = 8.5;
 /// Come this near the chimney, then get this far away again, and you missed.
-const MISS_NEAR: f64 = 15.0;
-const MISS_AWAY: f64 = 30.0;
+pub const MISS_NEAR: f64 = 15.0;
+pub const MISS_AWAY: f64 = 30.0;
 /// The yard: close enough to be lining up a landing.
 pub const YARD: f64 = 60.0;
 /// In the yard the reindeer slow to this unless you boost: just under the

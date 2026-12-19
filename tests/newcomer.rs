@@ -489,7 +489,7 @@ impl Session {
             let line = self.h.speech.borrow().entries().last().map(|e| e.text.clone()).unwrap_or_default();
             let wait = (self.speaking_until - self.t).max(0.0) + REACT;
             self.wait(wait);
-            let k = if line.contains("to keep going") || guard > 30 { Key::Space } else { Key::Down };
+            let k = if line.contains("to unpause") || guard > 30 { Key::Space } else { Key::Down };
             self.h.send(InputEvent::key(k));
             self.listen();
             self.h.send(InputEvent::key_up(k));
@@ -1298,9 +1298,9 @@ fn run(start: &str, script: &str) {
     s.run(script);
 }
 
-/// First launch: the title cursor, Santa's text read with Down (and Up to go
-/// back), the first Christmas Eve with nobody touching the keys, the
-/// pause menu, its help, and the two-press "Return to the title". (The title seeds the night from the clock, so the houses differ
+/// First launch: Santa's text read with Down (and Up to go back), the title
+/// cursor, the first Christmas Eve with nobody touching the keys, the
+/// pause menu, its help, and the yes or no on "Return to the title". (The title seeds the night from the clock, so the houses differ
 /// from run to run.)
 #[test]
 #[ignore]
@@ -1330,32 +1330,25 @@ fn endless() {
     run("endless:11", ENDLESS);
 }
 
-const FIRST_LAUNCH: &str = r#"say Fresh title: cursor position, then Christmas Eve anyway
-wait 2
-press Up
-wait 1.5
-press Up
-wait 1.5
-press Return
-wait 16
+const FIRST_LAUNCH: &str = r#"say Fresh launch: Santa's text, then the title, then Christmas Eve anyway
+wait 14
 press Down
 wait 11
-press Down
-wait 14
 press Up
 wait 14
+press Down
+wait 11
 press Down
 wait 14
 press Down
 wait 9
 press Down
-wait 12
-press Down
-wait 12
-press Down
-wait 12
-press Down
-wait 10
+wait 3
+press Up
+wait 1.5
+press Up
+wait 1.5
+press Return
 say Idle on the first Christmas Eve
 wait 40
 press Escape
@@ -1372,6 +1365,8 @@ press Down
 wait 2
 press Return
 wait 3
+press Up
+wait 2
 press Return
 wait 3
 "#;

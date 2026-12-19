@@ -157,6 +157,10 @@ fn a_whole_delivery_by_ear() {
     assert_eq!(p.stage, Some(Stage::Flying), "{}", said(&h));
     assert_eq!(p.delivered, 1);
     assert!(said(&h).contains("Delivered!"), "{}", said(&h));
+    // Santa only talks you through it in practice.
+    for call in ["Straight back", "Back ", "Come down", "Perfect, stay"] {
+        assert!(!said(&h).contains(call), "{call}: {}", said(&h));
+    }
 }
 
 #[test]
@@ -271,36 +275,6 @@ fn santas_text_moves_with_the_arrows() {
     h.press(Key::Up);
     assert!(said(&h).contains("Bahamas"), "{}", said(&h));
     assert_eq!(h.app.top_name(), "intro");
-}
-
-#[test]
-fn leaving_from_the_pause_menu_asks_first() {
-    let mut h = Headless::new((), Play::with_seed(Mode::Endless, Some(3)));
-    h.app.ctx.settings.game.heard_intro = true;
-    h.press(Key::Escape);
-    assert_eq!(h.app.top_name(), "pause");
-    for _ in 0..3 {
-        h.press(Key::Down);
-    }
-    h.clear();
-    h.press(Key::Return);
-    assert!(said(&h).contains("Leave this night?"), "{}", said(&h));
-    assert_eq!(h.app.top_name(), "pause");
-    // Moving off calls it off.
-    h.press(Key::Up);
-    h.press(Key::Down);
-    h.clear();
-    h.press(Key::Return);
-    assert!(said(&h).contains("Leave this night?"), "{}", said(&h));
-    // Waiting too long calls it off too.
-    for _ in 0..(30 * 5) {
-        h.frame(1.0 / 30.0);
-    }
-    h.clear();
-    h.press(Key::Return);
-    assert_eq!(h.app.top_name(), "pause");
-    h.press(Key::Return);
-    assert_eq!(h.app.top_name(), "title");
 }
 
 #[test]
@@ -452,7 +426,7 @@ fn on_a_controller_the_hints_name_the_controller() {
         all.push_str(&said(&h));
         h.clear();
     }
-    assert!(all.contains("Press the A button to keep going"), "{all}");
+    assert!(all.contains("Press the A button to unpause"), "{all}");
     assert_eq!(keyboard_talk(&all), None, "{all}");
 }
 
@@ -530,7 +504,7 @@ fn the_first_yards_remind_you_to_hold_the_brake() {
 /// late, get them down.
 #[test]
 fn santas_words_alone_land_you_in_practice() {
-    for seed in 1..=20 {
+    for seed in 1..=60 {
         let probe = Probe::default();
         let mut h = Headless::new((), Play::with_seed(Mode::Practice, Some(seed)).with_probe(probe.clone()));
         let dt = 1.0 / 30.0;
@@ -549,7 +523,7 @@ fn santas_words_alone_land_you_in_practice() {
                 break;
             }
             for line in h.spoken() {
-                let call = ["Too low", "Turn", "A little", "Come down", "Perfect", "Straight", "Missed"].iter().any(|w| line.starts_with(w));
+                let call = ["Too low", "Turn", "A little", "Come down", "Perfect", "Straight", "Missed", "You're past"].iter().any(|w| line.starts_with(w));
                 if call {
                     log.push_str(&format!("{:.1}s {:.0}m {line}\n", i as f64 * dt, p.distance));
                     coming.push((i + 15, line));
@@ -614,6 +588,248 @@ fn flying_over_the_top_gets_the_reason_in_practice_only() {
         } else {
             assert!(text.contains("Missed it. Turn around and come back."), "{text}");
             assert!(!text.contains("Come down"), "{text}");
+        }
+    }
+}
+
+/// Practice, with the present down: the steps Santa calls, followed half a
+/// second late, get you back to the fireplace.
+#[test]
+fn santas_steps_alone_get_you_back_to_the_fireplace() {
+    for seed in 1..=12 {
+        let probe = Probe::default();
+        let mut h = Headless::new((), Play::with_seed(Mode::Practice, Some(seed)).with_probe(probe.clone()));
+        let dt = 1.0 / 30.0;
+        let (mut order, mut coming) = (String::new(), Vec::<(u32, String)>::new());
+        let mut held: Vec<Key> = Vec::new();
+        let (mut placed, mut back, mut heard) = (None, None, String::new());
+        for i in 0..(150 * 30) {
+            if h.app.top_name() == "lesson" {
+                heard.push_str(&said(&h));
+                h.clear();
+                h.press(Key::Space);
+                h.send(InputEvent::key_up(Key::Space));
+                held.retain(|&x| x != Key::Space);
+            }
+            let p = probe.borrow().clone();
+            for line in h.spoken() {
+                if placed.is_some() && (line.starts_with("Back ") && line.contains("step") || line.contains(", ") && line.contains("step") && line.len() < 40) {
+                    coming.push((i + 15, line.to_lowercase()));
+                }
+                heard.push_str(&line);
+            }
+            if placed.is_none() && heard.contains("You leave") {
+                placed = Some(i);
+            }
+            if heard.contains("Back at the fireplace") {
+                back = Some(i);
+                break;
+            }
+            h.clear();
+            while coming.first().is_some_and(|(at, _)| *at <= i) {
+                order = coming.remove(0).1;
+            }
+            // Up to there by the numbers; from there on only by his words.
+            let (left, right, up, down, act) = match p.stage {
+                Some(Stage::Flying) => (
+                    p.bearing < -4.0,
+                    p.bearing > 4.0,
+                    p.distance < 110.0 && p.above_roof < 0.5,
+                    p.distance < 110.0 && p.above_roof > 2.5,
+                    false,
+                ),
+                Some(Stage::Inside) if placed.is_none() => {
+                    let (dx, dy) = (p.tree.0 - p.me.0, p.tree.1 - p.me.1);
+                    (dx < -0.2, dx > 0.2, dy > 0.2, dy < -0.2, dx.hypot(dy) < 0.5)
+                }
+                Some(Stage::Inside) => {
+                    (order.contains("left"), order.contains("right"), false, order.contains("back"), false)
+                }
+                _ => (false, false, false, false, false),
+            };
+            let brake = p.stage == Some(Stage::Flying) && p.distance < 60.0;
+            for (k, on) in [(Key::Left, left), (Key::Right, right), (Key::Up, up), (Key::Down, down), (Key::Space, act), (Key::Z, brake)] {
+                // A key goes down once and stays down, like a real one.
+                if on != held.contains(&k) {
+                    h.send(if on { InputEvent::key(k) } else { InputEvent::key_up(k) });
+                    held.retain(|&x| x != k);
+                    if on {
+                        held.push(k);
+                    }
+                }
+            }
+            h.frame(dt);
+        }
+        let at = placed.unwrap_or_else(|| panic!("{seed}: never got the present down: {heard}"));
+        let Some(back) = back else { panic!("{seed}: never got back: {heard}") };
+        println!("seed {seed}: back in {:.0}s", (back - at) as f64 * dt);
+    }
+}
+
+/// Santa says to hold the button for the present while he's still talking,
+/// so somebody holds it. Closing him with that hold sets the present down,
+/// closing him with a tap doesn't, and either way he says what to do now.
+#[test]
+fn holding_the_button_through_the_tree_lesson_sets_the_present_down() {
+    for hold in [true, false] {
+        let probe = Probe::default();
+        let mut h = Headless::new((), Play::with_seed(Mode::Practice, Some(42)).with_probe(probe.clone()));
+        let dt = 1.0 / 30.0;
+        let mut at_tree = false;
+        for _ in 0..(90 * 30) {
+            if h.app.top_name() == "lesson" {
+                if said(&h).contains("Hear that jingle") {
+                    at_tree = true;
+                    break;
+                }
+                h.press(Key::Space);
+                h.send(InputEvent::key_up(Key::Space));
+            }
+            h.clear();
+            let p = probe.borrow().clone();
+            let (dx, dy) = (p.tree.0 - p.me.0, p.tree.1 - p.me.1);
+            let keys = match p.stage {
+                Some(Stage::Flying) => [
+                    (Key::Left, p.bearing < -4.0),
+                    (Key::Right, p.bearing > 4.0),
+                    (Key::Up, p.distance < 110.0 && p.above_roof < 0.5),
+                    (Key::Down, p.distance < 110.0 && p.above_roof > 2.5),
+                ],
+                Some(Stage::Inside) => [(Key::Left, dx < -0.2), (Key::Right, dx > 0.2), (Key::Up, dy > 0.2), (Key::Down, dy < -0.2)],
+                _ => [(Key::Left, false), (Key::Right, false), (Key::Up, false), (Key::Down, false)],
+            };
+            for (k, on) in keys {
+                h.send(if on { InputEvent::key(k) } else { InputEvent::key_up(k) });
+            }
+            h.frame(dt);
+        }
+        assert!(at_tree, "never reached the tree");
+        for k in [Key::Left, Key::Right, Key::Up, Key::Down] {
+            h.send(InputEvent::key_up(k));
+        }
+        // Any other control says why nothing's happening.
+        h.clear();
+        h.press(Key::Z);
+        h.send(InputEvent::key_up(Key::Z));
+        assert!(said(&h).contains("Still paused. Down arrow for more, or Space to unpause."), "{}", said(&h));
+        h.clear();
+        h.send(InputEvent::key(Key::Space));
+        if !hold {
+            h.frame(dt);
+            h.send(InputEvent::key_up(Key::Space));
+        }
+        for _ in 0..(4 * 30) {
+            h.frame(dt);
+        }
+        assert!(said(&h).contains("Okay, now hold Space"), "{}", said(&h));
+        assert_eq!(said(&h).contains("You leave"), hold, "{}", said(&h));
+    }
+}
+
+/// Leaving or quitting a night asks yes or no, and starts on No: pressing
+/// Enter twice by accident, or Escape, keeps you in the night.
+#[test]
+fn leaving_the_night_asks_yes_or_no() {
+    for (row, question) in [("Return to the title", "Leave this night?"), ("Quit", "Quit the game?")] {
+        let mut h = Headless::new((), Play::with_seed(Mode::Endless, Some(42)));
+        h.app.ctx.settings.game.heard_intro = true;
+        h.press(Key::Escape);
+        let find = |h: &mut Headless<ChristmasGame>, want: &str| {
+            for _ in 0..8 {
+                h.clear();
+                h.press(Key::Down);
+                if said(h).contains(want) {
+                    return;
+                }
+            }
+            panic!("no {want}: {}", said(h));
+        };
+        for back in [Key::Return, Key::Escape] {
+            find(&mut h, row);
+            h.clear();
+            h.press(Key::Return);
+            assert_eq!(h.app.top_name(), "confirm");
+            assert!(said(&h).contains(question) && said(&h).contains("No"), "{}", said(&h));
+            h.press(back);
+            assert_eq!(h.app.top_name(), "pause");
+            assert!(h.app.ctx.running);
+        }
+        find(&mut h, row);
+        h.press(Key::Return);
+        h.press(Key::Up);
+        h.press(Key::Return);
+        if row == "Quit" {
+            assert!(!h.app.ctx.running);
+        } else {
+            assert_eq!(h.app.top_name(), "title");
+        }
+    }
+}
+
+/// Practice has the kid, the house after the grown-up: freeze and they go
+/// back to bed, walk and you're told why and get another go.
+#[test]
+fn practice_teaches_the_kid_on_the_stairs() {
+    for freeze in [true, false] {
+        let probe = Probe::default();
+        let mut play = Play::with_seed(Mode::Practice, Some(42)).with_probe(probe.clone());
+        play.run.delivered = 3;
+        let mut h = Headless::new((), play);
+        let (mut text, mut held) = (String::new(), Vec::<Key>::new());
+        for i in 0..(150 * 30) {
+            text.push_str(&said(&h));
+            h.clear();
+            if h.app.top_name() == "lesson" {
+                h.press(Key::Down);
+                h.send(InputEvent::key_up(Key::Down));
+                held.clear();
+                if said(&h).contains("unpause") {
+                    h.press(Key::Space);
+                    h.send(InputEvent::key_up(Key::Space));
+                }
+                continue;
+            }
+            let done = if freeze { "back to bed. You're good." } else { "You moved while the kid was up." };
+            if text.contains(done) && text.matches("Freeze!").count() >= if freeze { 1 } else { 2 } {
+                break;
+            }
+            let p = probe.borrow().clone();
+            let keys = match p.stage {
+                Some(Stage::Flying) => [
+                    (Key::Left, p.bearing < -4.0),
+                    (Key::Right, p.bearing > 4.0),
+                    (Key::Up, p.distance < 110.0 && p.above_roof < 0.5),
+                    (Key::Down, p.distance < 110.0 && p.above_roof > 2.5),
+                ],
+                // Pacing side to side, kid or no kid.
+                Some(Stage::Inside) if !freeze => {
+                    let left = i / 20 % 2 == 0;
+                    [(Key::Left, left), (Key::Right, !left), (Key::Up, false), (Key::Down, false)]
+                }
+                Some(Stage::Inside) => {
+                    let (dx, dy) = (p.tree.0 - p.me.0, p.tree.1 - p.me.1);
+                    let go = !p.footsteps;
+                    [(Key::Left, go && dx < -0.1), (Key::Right, go && dx > 0.1), (Key::Up, go && dy > 0.1), (Key::Down, go && dy < -0.1)]
+                }
+                _ => [(Key::Left, false), (Key::Right, false), (Key::Up, false), (Key::Down, false)],
+            };
+            for (k, on) in keys {
+                if on != held.contains(&k) {
+                    h.send(if on { InputEvent::key(k) } else { InputEvent::key_up(k) });
+                    held.retain(|&x| x != k);
+                    if on {
+                        held.push(k);
+                    }
+                }
+            }
+            h.frame(1.0 / 30.0);
+        }
+        assert!(text.contains("kid is supposed to be asleep") && text.contains("freeze right where you are"), "{text}");
+        assert!(text.contains("Freeze! \"Mom? Is that Santa?\""), "{text}");
+        assert_eq!(text.contains("back to bed. You're good."), freeze, "{text}");
+        assert_eq!(text.contains("Busted!"), !freeze, "{text}");
+        if !freeze {
+            assert!(text.matches("Freeze!").count() >= 2, "no second try: {text}");
         }
     }
 }

@@ -14,7 +14,7 @@ pub const REACH: f64 = 1.0;
 pub const HALF_WIDTH: f64 = 5.0;
 pub const DEPTH: f64 = 8.0;
 /// How far you walk between footsteps.
-const STRIDE: f64 = 0.6;
+pub const STRIDE: f64 = 0.6;
 /// Below this the stick counts as still.
 pub const STILL: f64 = 0.25;
 pub const FIREPLACE: (f64, f64) = (0.0, 0.0);
@@ -917,6 +917,11 @@ impl Room {
         HouseEvent::NothingHere
     }
 
+    /// At the tree with something still to set down, and not at it yet.
+    pub fn can_place(&self) -> bool {
+        !self.placed && self.placing.is_none() && self.distance(self.tree) < REACH
+    }
+
     /// Footsteps to `p` and the hour on the clock face it's at, 1 to 12,
     /// 12 straight ahead. What Tab says, as numbers.
     pub fn steps_and_clock(&self, p: (f64, f64)) -> (u32, u32) {
@@ -981,6 +986,14 @@ impl Room {
     pub fn grown_up(&mut self) {
         if let Some(s) = &mut self.steps {
             s.kid = false;
+        }
+    }
+
+    /// Practice: it's the kid, and early, so nobody's done before they call.
+    pub fn kid_wakes(&mut self) {
+        if let Some(s) = &mut self.steps {
+            s.kid = true;
+            s.start_in = 3.0;
         }
     }
 

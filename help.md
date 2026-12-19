@@ -24,7 +24,7 @@ Endless keeps going until your hearts run out. Every house gets a little busier 
 
 ## Practice Mode
 
-New to the sleigh? Pick Practice Mode on the title menu. It's Santa's sleigh simulator. There's no clock or score, and nothing costs you a heart. Santa talks you through your first landing, turn by turn if you need it. If you miss, he tells you how far off you were. After that, each house adds one new thing. First a dog, then footsteps on the stairs, then a cat and some cookies, then planes and geese, then a star, and last of all, a delivery drone.
+New to the sleigh? Pick Practice Mode on the title menu. It's Santa's sleigh simulator. There's no clock or score, and nothing costs you a heart. Santa talks you through your first landing, turn by turn if you need it. If you miss, he tells you how far off you were. After that, each house adds one new thing. First a dog, then footsteps on the stairs, then a kid who won't stay in bed, then a cat and some cookies, then planes and geese, then a star, and last of all, a delivery drone.
 
 ## Learn game sounds
 
@@ -104,11 +104,11 @@ Early on, the reindeer help you land. They slow you down over the yard and ease 
 
 ## Inside the house
 
-You come out of the fireplace facing into the room. Walk with the same keys you fly with.
+You come out of the fireplace facing into the room. Walk with the same keys you fly with. You never turn around in here. You just step forward, back, left or right, and you're always facing the room.
 
 The tree has lights and an ornament that jingles. Walk to it, then hold Space, or A on a controller, to set the presents down. Early houses get one present and later ones get up to three, so keep holding till the last one lands. If you let go, you stop, but the ones already down stay down.
 
-Then walk back to the crackling fireplace and press Space or A again to climb out.
+Then walk back to the crackling fireplace and press Space or A again to climb out. It's behind you, so hold Down, or pull the stick back, and walk backwards till you hear the jingle. In Practice Mode, Santa tells you how many steps it is.
 
 You'll know when you're there: the tree, the fireplace, milk and cookies and the corners all jingle when you reach them.
 

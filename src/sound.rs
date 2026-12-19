@@ -398,8 +398,8 @@ fn raw(key: &str) -> Option<Vec<f32>> {
         // A star's out: blink blink, two quick high bells.
         "sfx/star_appear" => {
             let mut out = vec![0.0; len(0.7)];
-            out = mix(out, bell(0.35, 2637.0, 0.22), 0.0);
-            out = mix(out, bell(0.35, 3136.0, 0.22), 0.16);
+            out = mix(out, bell(0.35, 2637.0, 0.31), 0.0);
+            out = mix(out, bell(0.35, 3136.0, 0.31), 0.16);
             out
         }
         // Caught the star: a quick run of chimes going up.

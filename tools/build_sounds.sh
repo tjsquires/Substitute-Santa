@@ -6,8 +6,9 @@
 # Every sound is a plain cut of a real recording (or two or three laid
 # together): trim, short fades, mono for sounds the game places in 3D, one
 # gain to a loudness target, and for loops a crossfade at the loop point.
-# No EQ, no compression, no pitch changes (one exception: sfx/fire gets a
-# high shelf and a peak limiter; see its step). Sources, licenses and the reason
+# No EQ, no compression, no pitch changes (the exceptions: sfx/fire gets
+# a high shelf and a peak limiter, and whatever goes through `push` a limiter:
+# the star, and the sounds the game turns down until they're close). Sources, licenses and the reason
 # for each cut: tools/sounds.md.
 #
 # Licenses: the Sonniss files may not be shipped as loose files; a release
@@ -105,6 +106,20 @@ mix() {
 # pad <in.wav> <seconds> <out.wav>: silence after, to make a sparse loop.
 pad() {
   ffmpeg -v error -y -i "$1" -af "apad=whole_dur=$2,atrim=0:$2" -c:a pcm_f32le "$3"
+}
+
+# push <in.wav> <dB> <out.wav> [loop]: louder than its peaks allow, through a
+# limiter. A loop goes three times round and keeps the middle, so it still
+# runs straight into itself.
+push() {
+  local in="$1" db="$2" out="$3" n=0 cut=""
+  if [[ "${4:-}" == loop ]]; then
+    local len; len="$(soxi -s "$in")"
+    n=2; cut=",atrim=start_sample=$len:end_sample=$((len*2)),asetpts=N/SR/TB"
+  fi
+  ffmpeg -v error -y -stream_loop "$n" -i "$in" \
+    -af "volume=${db}dB,alimiter=limit=0.7:attack=1:release=60:level=false$cut" \
+    -c:a pcm_f32le "$out"
 }
 
 # finish <in.wav> <I|M> <target> <key> [flac]: final gain and Ogg Vorbis q5
@@ -219,14 +234,18 @@ fi
 if want sfx/plane; then
   clip "$CESSNA" 20.0 28.5 "$(t plane_raw)" 1
   loop "$(t plane_raw)" 0.5 "$(t plane)"
-  finish "$(t plane)" I -20 sfx/plane
+  level "$(t plane)" I -20 "$(t plane_l)"
+  push "$(t plane_l)" 5 "$(t plane_p)" loop
+  finish "$(t plane_p)" I -15 sfx/plane
 fi
 
 # A big flock of geese honking as it passes overhead (the loudest 6 s).
 if want sfx/geese; then
   clip "$GEESE" 48.5 55.0 "$(t geese_raw)" 1
   loop "$(t geese_raw)" 0.5 "$(t geese)"
-  finish "$(t geese)" I -20 sfx/geese
+  level "$(t geese)" I -20 "$(t geese_l)"
+  push "$(t geese_l)" 5 "$(t geese_p)" loop
+  finish "$(t geese_p)" I -15 sfx/geese
 fi
 
 # One big gust swelling up out of a snowy wind recording and dying away.
@@ -350,8 +369,10 @@ fi
 # sparkling steadily, 2.5 s loop (0.3 s crossfade) from the densest stretch.
 if want sfx/star; then
   clip "$CHIMES" 19.0 21.8 "$(t star_raw)" 1
-  loop "$(t star_raw)" 0.3 "$(t star)"
-  finish "$(t star)" I -24 sfx/star
+  loop "$(t star_raw)" 0.3 "$(t star_l)"
+  # All sharp peaks, so it takes the limiter to sit louder.
+  push "$(t star_l)" 5 "$(t star)" loop
+  finish "$(t star)" I -21 sfx/star
 fi
 
 # Caught the star: one upward stroke of a bell tree from silence, rising to
@@ -447,7 +468,9 @@ fi
 if want sfx/purr; then
   clip "$PURR" 2.0 10.5 "$(t purr_raw)" 1
   loop "$(t purr_raw)" 0.5 "$(t purr)"
-  finish "$(t purr)" I -24 sfx/purr flac
+  level "$(t purr)" I -24 "$(t purr_l)"
+  push "$(t purr_l)" 5 "$(t purr_p)" loop
+  finish "$(t purr_p)" I -19 sfx/purr flac
 fi
 
 # Walking straight at the cat: one short, sharp hiss from a real house cat
@@ -469,7 +492,9 @@ fi
 if want sfx/mrrp; then
   clip "$MRRP" 0.0 0.85 "$(t mrrp_st)" 2 0.005 0.08
   ffmpeg -v error -y -i "$(t mrrp_st)" -af "pan=mono|c0=0.5*c0+0.5*c1" -c:a pcm_f32le "$(t mrrp)"
-  finish "$(t mrrp)" M -16 sfx/mrrp
+  level "$(t mrrp)" M -16 "$(t mrrp_l)"
+  push "$(t mrrp_l)" 5 "$(t mrrp_p)"
+  finish "$(t mrrp_p)" M -11 sfx/mrrp
 fi
 
 # A dog growling a warning.
@@ -506,7 +531,9 @@ if want sfx/stairs; then
   level "$(t creak_b0)" M -20 "$(t creak_b)"
   mix "$(t stairs_mix)" "$(t steps)@0@0" "$(t creak_a)@0.85@-4" "$(t creak_b)@3.85@-4"
   ffmpeg -v error -y -i "$(t stairs_mix)" -af "atrim=0:6.01" -c:a pcm_f32le "$(t stairs)"
-  finish "$(t stairs)" M -16 sfx/stairs
+  level "$(t stairs)" M -16 "$(t stairs_l)"
+  push "$(t stairs_l)" 5 "$(t stairs_p)" loop
+  finish "$(t stairs_p)" M -11 sfx/stairs
 fi
 
 # A sleepy child at the top of the stairs: "Mom?" (ElevenLabs sound

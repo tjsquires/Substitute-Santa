@@ -84,12 +84,14 @@ Loop, positioned (mono), 8.00 s.
 - **Source:** Sonniss 2019, Sound Spark LLC - Ambisonic Airplane Cessna 172, `Airplane_Small_Propeller_Cessna172_Flying_Landing_Approach.wav`.
 - **Cut:** 20.0 to 28.5 s, with a 0.5 s crossfade.
 - **Description:** A small propeller plane droning at steady throttle.
+- **Level:** 5 dB hot, through a limiter. The game plays it 5 dB down and brings it up as it gets close (or cross, for the trill).
 
 ### sfx/geese
 Loop, positioned (mono), 6.00 s.
 - **Source:** Sonniss 2016, ShapingWaves - Wendland Autumn, `SW008_..._Big_Goose_Swarm_Passing_Overhead_Light_Wind.wav`.
 - **Cut:** 48.5 to 55.0 s (the loudest stretch of the flock), with a 0.5 s crossfade.
 - **Description:** A big flock of wild geese honking overhead.
+- **Level:** 5 dB hot, through a limiter. The game plays it 5 dB down and brings it up as it gets close (or cross, for the trill).
 
 ### sfx/drone
 Loop, positioned (mono), 7.75 s.
@@ -193,6 +195,7 @@ Loop, positioned (mono), 2.50 s.
 - **Cut:** 19.0 to 21.8 s (the densest, steadiest stretch), with a 0.3 s crossfade.
 - **Description:** Small chimes sparkling steadily, high and tonal. This is the Christmas Eve star to fly toward. It's brighter and less rhythmic than the sleigh bells, and has no low bell like the chimney.
 - **Note:** The source is stereo, folded to mono.
+- **Level:** about -21 LUFS, through a limiter, since it was too quiet to find.
 
 ### sfx/star_get
 One-shot, mono, 1.10 s.
@@ -252,6 +255,7 @@ Loop, positioned (mono), 8.00 s, **FLAC**.
 - **Cut:** 2.0 to 10.5 s, with a 0.5 s crossfade.
 - **Description:** A cat purring contentedly.
 - **Note:** Saved as lossless 16-bit FLAC (248 KB). Vorbis left a faint step at the seam of this smooth, low sound.
+- **Level:** 5 dB hot, through a limiter. The game plays it 5 dB down and brings it up as it gets close (or cross, for the trill).
 
 ### sfx/hiss
 One-shot, positioned (mono), 0.67 s.
@@ -272,6 +276,7 @@ One-shot, positioned (mono), 0.85 s.
 - **Cut:** 0 to 0.85 s (the whole trill), with an 80 ms fade-out. The two sides are averaged to mono, because the usual downmix peaks just over full scale on this hot recording.
 - **Description:** A house cat's short, soft "mrrp" trill, not a meow. It plays where the cat is when it gets up to pad somewhere new.
 - **Note:** Peaks at the ceiling about 2.4 dB under its -16 LUFS target.
+- **Level:** 5 dB hot, through a limiter. The game plays it 5 dB down and brings it up as it gets close (or cross, for the trill).
 
 ### sfx/growl
 One-shot, positioned (mono), 1.60 s.
@@ -298,6 +303,7 @@ Loop, positioned (mono), 6.01 s.
   - Sonniss 2018, The Sound Pack Tree - Footstep Loops, `1879 - Footsteps - Wooden Stairs - Down - 80 fpm - Loop.wav`, cut 0.10 to 6.14 s (exactly 8 steps), with a 30 ms crossfade.
   - Sonniss 2019, Coll Anderson - House Library Add Ons, `EFX CTM Floor Board Creak 03 A.wav`. Creaks at 0.45 to 1.30 s and 6.00 to 7.30 s, laid at 0.85 s and 3.85 s, -4 dB.
 - **Description:** Someone coming slowly down creaky wooden stairs.
+- **Level:** 5 dB hot, through a limiter. The game plays it 5 dB down and brings it up as it gets close (or cross, for the trill).
 
 ### sfx/kid
 One-shot, positioned (mono), 1.45 s.
