@@ -131,6 +131,10 @@ impl Menu for Title {
     /// The title tune, started whenever the title is on top.
     fn update(&mut self, ctx: &mut Ctx<ChristmasGame>, _dt: f64) {
         ctx.audio.play_music(Some("music/title"), true);
+        // The sound opens on its own thread, so this can turn up a moment late.
+        if crate::hrtf::TURNED_OFF_AFTER_CRASH.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            ctx.say_queued(crate::words::THREE_D_OFF_AFTER_CRASH);
+        }
     }
 
     /// Escape on the title quits, same as Quit.

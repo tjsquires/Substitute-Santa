@@ -27,3 +27,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Test
         run: cargo test --release
+      # The OpenAL fallback (src/hrtf.rs), on the soft_oal.dll a release ships:
+      # OpenAL Soft writes to a file instead of a sound card, set up first as the
+      # 7.1, 96 kHz card that crashed a player's PC (HRTF can't switch on, so
+      # OpenAL must close again), then as plain headphones (HRTF must stay on).
+      # Also: an OpenAL32.dll left where Windows would find it is never loaded.
+      - name: Fetch OpenAL Soft
+        shell: bash
+        run: |
+          curl -fsSL -o openal.zip "https://openal-soft.org/openal-binaries/openal-soft-1.24.3-bin.zip"
+          7z x -y openal.zip -oopenal > /dev/null
+          (llvm-objdump -p openal/*/bin/Win64/soft_oal.dll || objdump -p openal/*/bin/Win64/soft_oal.dll) | grep "DLL Name" || true
+      - name: Test the OpenAL fallback
+        shell: bash
+        run: |
+          export SANTA_OPENAL="$(cygpath -w "$(ls "$PWD"/openal/*/bin/Win64/soft_oal.dll)")"
+          cargo test --release --lib fake_openal_ -- --ignored --nocapture --test-threads=1
