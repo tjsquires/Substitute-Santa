@@ -90,6 +90,50 @@ impl hearken::Game for ChristmasGame {
     fn builtin_clips() -> Option<Box<dyn hearken::ClipSource>> {
         Some(Box::new(sound::clips()))
     }
+
+    /// A 3D sound switch after the volumes. See src/hrtf.rs: it's mostly for
+    /// someone whose PC crashes in OpenAL, and the game also flips it by itself.
+    fn settings_rows(
+        _ctx: &hearken::Ctx<Self>,
+        mut rows: Vec<hearken::screens::SettingsRow<Self>>,
+    ) -> Vec<hearken::screens::SettingsRow<Self>> {
+        use hearken::menu::{Label, Menu, MenuItem};
+        use hearken::screens::{SettingsRow, SettingsScreen};
+        type S = SettingsScreen<ChristmasGame>;
+        type C = hearken::Ctx<ChristmasGame>;
+        fn flip(s: &mut S, ctx: &mut C) {
+            hrtf::set_three_d(!hrtf::three_d_wanted());
+            s.refresh(ctx, true);
+            s.speak_current(ctx);
+        }
+        let row = SettingsRow::new(
+            "3d_sound",
+            MenuItem::new(
+                Label::dynamic(|_s: &S, _ctx: &C| three_d_label()),
+                |s: &mut S, ctx: &mut C| flip(s, ctx),
+            )
+            .help(
+                "Real 3D sound on headphones, so stuff sounds like it's really above you, behind you or down \
+                 below. If the game keeps crashing when it starts, try turning this off. Enter, Left or Right \
+                 changes it, and it kicks in the next time you start the game.",
+            )
+            .adjustable(|s: &mut S, ctx: &mut C, _delta| flip(s, ctx)),
+        )
+        .in_category(hearken::screens::settings::categories::SOUND);
+        let at = rows.iter().rposition(|r| r.id.starts_with("volume.")).map_or(rows.len(), |i| i + 1);
+        rows.insert(at, row);
+        rows
+    }
+}
+
+/// The 3D sound row's words.
+fn three_d_label() -> String {
+    let on = hrtf::three_d_wanted();
+    let mut s = format!("3D sound: {}", if on { "on" } else { "off" });
+    if hrtf::three_d_changed() {
+        s.push_str(", starting next time you open the game");
+    }
+    s
 }
 
 /// The controls the player can move to other keys and buttons.

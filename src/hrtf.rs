@@ -15,11 +15,24 @@
 //!
 //! OpenAL Soft is loaded at run time. If it isn't there, every sound goes to Kira: no
 //! HRTF, but the game still plays.
+//!
+//! OpenAL is only kept when it's earning its place (1.0.1, after a player's Windows PC
+//! crashed in it with a 7.1, 96 kHz sound card):
+//! - On Windows only our own soft_oal.dll, beside the game, is loaded: never an
+//!   OpenAL32.dll that some other installer left in Windows.
+//! - If HRTF doesn't switch on (surround, odd sample rates), OpenAL is closed again
+//!   at once and everything pans through Kira, which sounds the same without HRTF.
+//! - A note (`STARTING`) is written to the data folder before OpenAL loads and
+//!   removed once it has played positioned sounds for a while, or the game closes
+//!   normally. If the note is still there at the next start, OpenAL crashed the game,
+//!   so it isn't loaded again: 3D sound goes off (`OFF`), the title says so, and
+//!   Settings can turn it back on.
 
 use std::collections::HashMap;
-use std::ffi::{c_char, c_int, c_void};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::ffi::{c_char, c_int, c_void, CStr};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::time::{Duration, Instant};
 
 use hearken::audio::{
     Backend, BackendError, Channel, KiraBackend, LoopRegion, Mix, Ramps, Source, Vec3,
@@ -42,20 +55,128 @@ const AL_PAUSED: ALint = 0x1013;
 const AL_SEC_OFFSET: ALenum = 0x1024;
 const AL_FORMAT_MONO16: ALenum = 0x1101;
 const AL_SOURCE_SPATIALIZE_SOFT: ALenum = 0x1214;
+const AL_VERSION: ALenum = 0xB002;
+const AL_RENDERER: ALenum = 0xB003;
+const ALC_DEVICE_SPECIFIER: c_int = 0x1005;
 const ALC_HRTF_SOFT: c_int = 0x1992;
 const ALC_HRTF_STATUS_SOFT: c_int = 0x1993;
 
 /// Positioned sounds really are going through HRTF: set once the backend opens.
 pub static HRTF_ACTIVE: AtomicBool = AtomicBool::new(false);
 
+/// The last HRTF status OpenAL reported (-1 before it's asked): 1, 3 and 4 are on;
+/// 5 is "unsupported format", what a surround or 96 kHz device gives.
+pub static HRTF_STATUS: AtomicI32 = AtomicI32::new(-1);
+
+/// This start found the game had crashed while starting OpenAL last time, and
+/// turned 3D sound off. The title says so once and clears it.
+pub static TURNED_OFF_AFTER_CRASH: AtomicBool = AtomicBool::new(false);
+
+/// Whether 3D sound was wanted when this copy started, so Settings can tell the
+/// player a change waits for the next start.
+static WANTED_AT_START: AtomicBool = AtomicBool::new(true);
+
+/// Written before OpenAL loads; removed once it has proved itself.
+const STARTING: &str = "3d-sound-starting.txt";
+/// There when 3D sound is off: "crash" if the game turned it off, "player" if Settings did.
+const OFF: &str = "3d-sound-off.txt";
+/// How long positioned sounds play through OpenAL before it counts as safe.
+const SETTLE: Duration = Duration::from_secs(10);
+
+/// The game's data folder, where the two notes live. The settings file can be
+/// sealed, and the backend opens before settings load, so these are plain files.
+fn notes_dir() -> PathBuf {
+    let g = <crate::ChristmasGame as hearken::Game>::DATA_DIR;
+    let prefix = <crate::ChristmasGame as hearken::Game>::ENV_PREFIX;
+    hearken::paths::Paths::discover(g, prefix).data_dir
+}
+
+/// Whether the player wants 3D sound (the Settings row): on unless switched off.
+pub fn three_d_wanted() -> bool {
+    !notes_dir().join(OFF).exists()
+}
+
+/// Whether the Settings row differs from what this copy started with.
+pub fn three_d_changed() -> bool {
+    three_d_wanted() != WANTED_AT_START.load(Ordering::Relaxed)
+}
+
+/// Switch 3D sound on or off for the next start.
+pub fn set_three_d(on: bool) {
+    set_three_d_in(&notes_dir(), on);
+}
+
+fn set_three_d_in(dir: &Path, on: bool) {
+    let off = dir.join(OFF);
+    let r = if on {
+        let _ = std::fs::remove_file(dir.join(STARTING));
+        std::fs::remove_file(&off).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+    } else {
+        std::fs::write(&off, "player\n")
+    };
+    match r {
+        Ok(()) => log::info!("3D sound switched {} for the next start", if on { "on" } else { "off" }),
+        Err(e) => log::warn!("could not save the 3D sound setting in {}: {e}", off.display()),
+    }
+}
+
+/// OpenAL for this start, or None to pan everything through Kira. See the top of
+/// this file for the rules. `dir` holds the notes.
+fn open_3d(dir: &Path) -> Option<AlSide> {
+    let off = dir.join(OFF);
+    let starting = dir.join(STARTING);
+    if off.exists() {
+        WANTED_AT_START.store(false, Ordering::Relaxed);
+        let why = std::fs::read_to_string(&off).unwrap_or_default();
+        log::info!("3D sound is off ({}); not loading OpenAL", why.trim());
+        return None;
+    }
+    if starting.exists() {
+        log::warn!(
+            "The game closed while OpenAL was running last time ({} was left behind). \
+             3D sound is off until Settings turns it back on.",
+            starting.display()
+        );
+        let _ = std::fs::write(&off, "crash\n");
+        let _ = std::fs::remove_file(&starting);
+        WANTED_AT_START.store(false, Ordering::Relaxed);
+        TURNED_OFF_AFTER_CRASH.store(true, Ordering::Relaxed);
+        return None;
+    }
+    if let Err(e) = std::fs::write(&starting, "OpenAL is starting\n") {
+        log::warn!("could not write {}: {e}; a crash in OpenAL won't be caught", starting.display());
+    }
+    // A test stands in for a crash inside OpenAL here (tests below).
+    if std::env::var_os("SANTA_TEST_CRASH_3D").is_some() {
+        log::error!("SANTA_TEST_CRASH_3D: dying as OpenAL starts");
+        std::process::abort();
+    }
+    match AlSide::open() {
+        Ok(al) if al.hrtf => Some(al), // the note stays until OpenAL settles
+        Ok(mut al) => {
+            log::info!("HRTF didn't switch on, so OpenAL is closed again; positioned sounds will be panned");
+            al.shutdown();
+            let _ = std::fs::remove_file(&starting);
+            None
+        }
+        Err(e) => {
+            log::warn!("No HRTF: {e}. Positioned sounds will be panned instead.");
+            let _ = std::fs::remove_file(&starting);
+            None
+        }
+    }
+}
+
 /// OpenAL channels live in their own id space so they never collide with Kira's.
 const AL_CHANNEL: Channel = 1 << 62;
 
-/// Where OpenAL Soft might be: beside the game (a release ships it there), then the
-/// usual system names. Never Apple's own OpenAL framework, which has no HRTF.
+/// Where OpenAL Soft might be: beside the game (a release ships it there), then on
+/// a Mac or Linux the usual system names. On Windows only our own soft_oal.dll:
+/// an OpenAL32.dll in Windows could be any version, or Creative's own router.
+/// Never Apple's own OpenAL framework, which has no HRTF.
 fn library_candidates() -> Vec<std::path::PathBuf> {
     let names: &[&str] = if cfg!(windows) {
-        &["soft_oal.dll", "OpenAL32.dll"]
+        &["soft_oal.dll"]
     } else if cfg!(target_os = "macos") {
         &["libopenal.1.dylib", "libopenal.dylib"]
     } else {
@@ -77,7 +198,9 @@ fn library_candidates() -> Vec<std::path::PathBuf> {
             out.push(std::path::Path::new(prefix).join("libopenal.1.dylib"));
         }
     }
-    out.extend(names.iter().map(|n| n.into()));
+    if !cfg!(windows) {
+        out.extend(names.iter().map(|n| n.into()));
+    }
     out
 }
 
@@ -122,6 +245,8 @@ struct Al {
     alc_destroy_context: unsafe extern "C" fn(*mut c_void),
     alc_close_device: unsafe extern "C" fn(*mut c_void) -> u8,
     alc_get_integerv: unsafe extern "C" fn(*mut c_void, c_int, ALsizei, *mut c_int),
+    alc_get_string: unsafe extern "C" fn(*mut c_void, c_int) -> *const c_char,
+    al_get_string: unsafe extern "C" fn(ALenum) -> *const c_char,
     al_distance_model: unsafe extern "C" fn(ALenum),
     al_gen_sources: unsafe extern "C" fn(ALsizei, *mut ALuint),
     al_delete_sources: unsafe extern "C" fn(ALsizei, *const ALuint),
@@ -156,6 +281,7 @@ impl Al {
                     unsafe { *lib.get(concat!($name, "\0").as_bytes()).map_err(|e| e.to_string())? }
                 };
             }
+            log::info!("OpenAL: loaded {}", path.display());
             return Ok(Al {
                 alc_open_device: sym!("alcOpenDevice"),
                 alc_create_context: sym!("alcCreateContext"),
@@ -163,6 +289,8 @@ impl Al {
                 alc_destroy_context: sym!("alcDestroyContext"),
                 alc_close_device: sym!("alcCloseDevice"),
                 alc_get_integerv: sym!("alcGetIntegerv"),
+                alc_get_string: sym!("alcGetString"),
+                al_get_string: sym!("alGetString"),
                 al_distance_model: sym!("alDistanceModel"),
                 al_gen_sources: sym!("alGenSources"),
                 al_delete_sources: sym!("alDeleteSources"),
@@ -207,22 +335,32 @@ struct AlSide {
 impl AlSide {
     fn open() -> Result<AlSide, String> {
         let al = Al::load()?;
+        // Each step is logged first, so if OpenAL takes the game down the session
+        // log says where.
         // SAFETY: plain OpenAL calls on a device/context this struct owns.
         unsafe {
+            log::info!("OpenAL: opening the sound device");
             let device = (al.alc_open_device)(std::ptr::null());
             if device.is_null() {
                 return Err("OpenAL Soft could not open the sound device".into());
             }
+            log::info!("OpenAL: device {}; creating the context", text((al.alc_get_string)(device, ALC_DEVICE_SPECIFIER)));
             let attrs = [ALC_HRTF_SOFT, 1, 0];
             let context = (al.alc_create_context)(device, attrs.as_ptr());
             if context.is_null() || (al.alc_make_context_current)(context) == 0 {
                 (al.alc_close_device)(device);
                 return Err("OpenAL Soft could not start".into());
             }
+            log::info!(
+                "OpenAL: context made ({}, {})",
+                text((al.al_get_string)(AL_RENDERER)),
+                text((al.al_get_string)(AL_VERSION))
+            );
             // Hearken already works out distance (Mix::gain); OpenAL only places.
             (al.al_distance_model)(AL_NONE);
             let mut status: c_int = 0;
             (al.alc_get_integerv)(device, ALC_HRTF_STATUS_SOFT, 1, &mut status);
+            HRTF_STATUS.store(status, Ordering::Relaxed);
             // 1 enabled, 3 required, 4 headphones detected
             let hrtf = matches!(status, 1 | 3 | 4);
             log::info!("OpenAL Soft open; HRTF status {status} ({})", if hrtf { "on" } else { "off" });
@@ -389,6 +527,7 @@ impl AlSide {
     }
 
     fn shutdown(&mut self) {
+        log::info!("OpenAL: closing");
         // SAFETY: tearing down objects this side created, once.
         unsafe {
             for c in self.chans.values() {
@@ -413,11 +552,26 @@ impl AlSide {
     }
 }
 
+/// An OpenAL string for the log.
+fn text(p: *const c_char) -> String {
+    if p.is_null() {
+        return "?".into();
+    }
+    // SAFETY: OpenAL hands back a NUL-terminated string it keeps alive.
+    unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+}
+
 /// Positioned sound files through OpenAL Soft (HRTF); everything else through Kira.
 pub struct HrtfBackend {
     kira: KiraBackend,
     al: Option<AlSide>,
     last: Instant,
+    /// Where the STARTING note is.
+    notes: PathBuf,
+    /// When the first positioned sound went through OpenAL.
+    first_al: Option<Instant>,
+    /// OpenAL has played long enough that the STARTING note is gone.
+    settled: bool,
 }
 
 // SAFETY: the OpenAL device/context pointers are only touched through &mut self, from
@@ -427,15 +581,19 @@ unsafe impl Send for HrtfBackend {}
 impl HrtfBackend {
     pub fn open() -> Result<HrtfBackend, String> {
         let kira = KiraBackend::open()?;
-        let al = match AlSide::open() {
-            Ok(al) => Some(al),
-            Err(e) => {
-                log::warn!("No HRTF: {e}. Positioned sounds will be panned instead.");
-                None
-            }
-        };
+        let notes = notes_dir();
+        let al = open_3d(&notes);
         HRTF_ACTIVE.store(al.as_ref().is_some_and(|a| a.hrtf), Ordering::Relaxed);
-        Ok(HrtfBackend { kira, al, last: Instant::now() })
+        let settled = al.is_none();
+        Ok(HrtfBackend { kira, al, last: Instant::now(), notes, first_al: None, settled })
+    }
+
+    /// OpenAL has survived: the next start needn't be wary of it.
+    fn settle(&mut self) {
+        if !self.settled {
+            self.settled = true;
+            let _ = std::fs::remove_file(self.notes.join(STARTING));
+        }
     }
 
     /// Whether positioned sounds are getting real HRTF right now.
@@ -449,7 +607,10 @@ impl HrtfBackend {
         let al = self.al.as_mut()?;
         let Source::Clip(bytes) = source else { return None };
         match al.play(key, bytes, looping, mix, from_s) {
-            Ok(ch) => Some(ch),
+            Ok(ch) => {
+                self.first_al.get_or_insert_with(Instant::now);
+                Some(ch)
+            }
             Err(e) => {
                 log::debug!("{key}: not through OpenAL ({e}); Kira plays it");
                 None
@@ -559,6 +720,10 @@ impl Backend for HrtfBackend {
         if let Some(al) = self.al.as_mut() {
             al.update(dt);
         }
+        if !self.settled && self.first_al.is_some_and(|t| t.elapsed() >= SETTLE) {
+            log::info!("OpenAL has played positioned sounds for {}s; it's staying on", SETTLE.as_secs());
+            self.settle();
+        }
         self.kira.update();
     }
 
@@ -574,6 +739,8 @@ impl Backend for HrtfBackend {
         if let Some(al) = self.al.as_mut() {
             al.shutdown();
         }
+        self.al = None;
+        self.settle();
         self.kira.shutdown();
     }
 }
@@ -601,6 +768,175 @@ mod tests {
             }
         }
         assert!(n > 20);
+    }
+
+    /// A fresh, empty notes folder for one test.
+    fn notes(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("santa-3d-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// Runs one of the `child_*` tests below in a new copy of this test program,
+    /// with `env` set: OpenAL reads its config once per process, and a crash
+    /// has to happen somewhere other than here.
+    fn child(name: &str, env: &[(&str, &std::ffi::OsStr)]) -> std::process::Output {
+        let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", &format!("hrtf::tests::{name}"), "--ignored", "--nocapture", "--test-threads=1"]);
+        cmd.env("SANTA_3D_CHILD", "1");
+        for (k, v) in env {
+            cmd.env(k, v);
+        }
+        let out = cmd.output().unwrap();
+        println!("--- {name}:\n{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        out
+    }
+
+    fn in_child() -> Option<PathBuf> {
+        std::env::var_os("SANTA_3D_CHILD")?;
+        std::env::var_os("SANTA_3D_NOTES").map(PathBuf::from)
+    }
+
+    #[test]
+    #[ignore]
+    fn child_open_3d() {
+        let Some(dir) = in_child() else { return };
+        if let Some(mut al) = open_3d(&dir) {
+            // A positioned sound for a moment, the way the game plays one.
+            let tone: Vec<u8> = {
+                let mut w = Vec::new();
+                let spec = hound::WavSpec { channels: 1, sample_rate: 44100, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+                let mut wr = hound::WavWriter::new(std::io::Cursor::new(&mut w), spec).unwrap();
+                for i in 0..44100 {
+                    wr.write_sample(((i as f32 * 0.06).sin() * 8000.0) as i16).unwrap();
+                }
+                wr.finalize().unwrap();
+                w
+            };
+            let mix = Mix { relative: Some(Vec3::new(3.0, -2.0, 0.0)), ..Mix::UNITY };
+            let ch = al.play("test/tone", &tone, false, mix, 0.0).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            al.update(0.3);
+            assert!(al.is_playing(ch), "the positioned sound isn't playing");
+            al.shutdown();
+            // HrtfBackend clears the note once OpenAL settles or the game closes.
+            let kept = dir.join(STARTING).exists();
+            let _ = std::fs::remove_file(dir.join(STARTING));
+            println!("\nRESULT hrtf=on status={} note={}", HRTF_STATUS.load(Ordering::Relaxed), if kept { "kept" } else { "gone" });
+        } else {
+            let kept = dir.join(STARTING).exists();
+            println!("\nRESULT hrtf=off status={} note={}", HRTF_STATUS.load(Ordering::Relaxed), if kept { "kept" } else { "gone" });
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn child_crash() {
+        let Some(dir) = in_child() else { return };
+        open_3d(&dir);
+        unreachable!("SANTA_TEST_CRASH_3D should have stopped the program");
+    }
+
+    /// A start that dies while OpenAL is starting leaves its note behind; the next
+    /// start sees it, turns 3D sound off and says so; Settings turns it back on.
+    #[test]
+    fn a_crash_in_openal_turns_3d_off_next_time() {
+        let dir = notes("crash");
+        let out = child("child_crash", &[("SANTA_3D_NOTES", dir.as_os_str()), ("SANTA_TEST_CRASH_3D", "1".as_ref())]);
+        assert!(!out.status.success(), "the crashing start didn't crash");
+        assert!(dir.join(STARTING).exists(), "the crash left no note");
+
+        assert!(open_3d(&dir).is_none(), "OpenAL was loaded again after a crash");
+        assert!(TURNED_OFF_AFTER_CRASH.load(Ordering::Relaxed));
+        assert!(dir.join(OFF).exists() && !dir.join(STARTING).exists());
+        assert!(open_3d(&dir).is_none(), "3D sound came back on by itself");
+
+        set_three_d_in(&dir, true);
+        assert!(!dir.join(OFF).exists() && !dir.join(STARTING).exists());
+        set_three_d_in(&dir, false);
+        assert_eq!(std::fs::read_to_string(dir.join(OFF)).unwrap().trim(), "player");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Windows loads only our own soft_oal.dll, from beside the game.
+    #[test]
+    fn windows_never_loads_a_system_openal() {
+        for p in library_candidates() {
+            let name = p.file_name().unwrap().to_string_lossy().to_ascii_lowercase();
+            if cfg!(windows) {
+                assert_eq!(name, "soft_oal.dll", "{}", p.display());
+                assert!(p.is_absolute(), "{} would be searched for", p.display());
+            }
+            assert!(!name.contains("openal32"), "{}", p.display());
+        }
+    }
+
+    /// OpenAL Soft writing to a file instead of a sound card, set up as `channels`
+    /// at `rate`. Prints the child's RESULT line.
+    fn fake_device(name: &str, channels: &str, rate: u32) -> String {
+        let lib = std::env::var_os("SANTA_OPENAL").expect("SANTA_OPENAL: the OpenAL Soft library to test");
+        let dir = notes(name);
+        let conf = dir.join("alsoft.ini");
+        let wav = dir.join("out.wav");
+        std::fs::write(
+            &conf,
+            format!(
+                "[general]\ndrivers = wave\nchannels = {channels}\nfrequency = {rate}\nstereo-mode = headphones\n[wave]\nfile = {}\n",
+                wav.display().to_string().replace('\\', "/")
+            ),
+        )
+        .unwrap();
+        let out = child(
+            "child_open_3d",
+            &[("SANTA_3D_NOTES", dir.as_os_str()), ("SANTA_OPENAL", &lib), ("ALSOFT_CONF", conf.as_os_str())],
+        );
+        assert!(out.status.success(), "{name}: the start crashed");
+        assert!(!dir.join(OFF).exists(), "{name}: 3D sound got switched off");
+        let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+        let line = stdout.lines().find_map(|l| l.find("RESULT").map(|i| l[i..].to_string())).expect("no RESULT");
+        let _ = std::fs::remove_dir_all(&dir);
+        line
+    }
+
+    /// The setup that crashed a player's PC: 7.1 surround at 96 kHz. HRTF can't
+    /// switch on (status 5), so OpenAL closes again and everything pans.
+    /// Needs OpenAL Soft: `SANTA_OPENAL=<path> cargo test --lib fake_openal_ -- --ignored`.
+    #[test]
+    #[ignore]
+    fn fake_openal_surround_96k_closes_openal() {
+        assert_eq!(fake_device("surround", "surround71", 96000), "RESULT hrtf=off status=5 note=gone");
+    }
+
+    /// Ordinary stereo headphones still get real 3D.
+    #[test]
+    #[ignore]
+    fn fake_openal_stereo_headphones_keep_hrtf() {
+        // The note stays while OpenAL is running and unproven.
+        assert_eq!(fake_device("stereo", "stereo", 48000), "RESULT hrtf=on status=1 note=kept");
+    }
+
+    /// An OpenAL32.dll where Windows would find it, and no soft_oal.dll of ours:
+    /// the game doesn't touch it.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn fake_openal_stray_openal32_is_ignored() {
+        let lib = std::env::var_os("SANTA_OPENAL").expect("SANTA_OPENAL");
+        let exe_dir = std::env::current_exe().unwrap().parent().unwrap().to_owned();
+        assert!(!exe_dir.join("soft_oal.dll").exists());
+        let cwd = std::env::current_dir().unwrap();
+        let strays = [exe_dir.join("OpenAL32.dll"), cwd.join("OpenAL32.dll")];
+        for s in &strays {
+            std::fs::copy(&lib, s).unwrap();
+        }
+        std::env::remove_var("SANTA_OPENAL");
+        let r = Al::load();
+        for s in &strays {
+            let _ = std::fs::remove_file(s);
+        }
+        std::env::set_var("SANTA_OPENAL", &lib);
+        assert!(r.is_err(), "a stray OpenAL32.dll was loaded");
     }
 
     /// Needs a sound device and OpenAL Soft installed: `cargo test -- --ignored`.

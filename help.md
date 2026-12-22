@@ -140,6 +140,12 @@ Then there's your streak. Every house you finish without losing a heart makes th
 
 Page Up and Page Down turn the music up or down, on the title menu or while you play. It's also in Settings, along with the other volumes.
 
+## 3D sound
+
+On headphones, the game uses real 3D sound, so a goose above you actually sounds like it's above you. If your sound card won't do it, like a lot of surround setups, the game just pans things left and right instead, and you'll still hear everything.
+
+If the game ever crashes while it's starting the 3D sound, it'll notice next time and turn it off by itself. You can flip it back on, or off, with 3D sound in Settings. That change kicks in the next time you start the game.
+
 ## Pausing and quitting
 
 Escape pauses the night. From there you can resume, read this help, change settings, go back to the title, or quit.

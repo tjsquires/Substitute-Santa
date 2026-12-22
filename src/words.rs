@@ -199,6 +199,12 @@ pub fn side(rel: f64) -> &'static str {
     }
 }
 
+/// On the title after the game turned 3D sound off, because the last start
+/// crashed while OpenAL was getting going (src/hrtf.rs).
+pub const THREE_D_OFF_AFTER_CRASH: &str = "Heads up! Last time you played, the game crashed while it was getting the 3D sound going. \
+Sorry about that. So I've switched 3D sound off for now. You'll still hear everything, it's just plain left and right instead. \
+Feeling brave? You can turn it back on in Settings.";
+
 #[cfg(test)]
 mod tests {
     use super::*;
